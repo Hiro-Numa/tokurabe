@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>どっちが安い？</title>
+<meta name="theme-color" content="#f6d33c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>どっちが安い？</h1>
+  <nav id="cats" aria-label="比べるもの"></nav>
+</header>
+<main>
+  <p id="note"></p>
+  <div id="items"></div>
+  <div class="under"><button id="add" class="line">＋ 商品を足す</button><button id="clear" class="plain">全部消す</button></div>
+</main>
+<footer id="result" aria-live="polite"></footer>
+
+<dialog id="sheet" aria-labelledby="sheetTitle">
+  <div class="sheetHead"><h2 id="sheetTitle"></h2><button id="close" class="plain">やめる</button></div>
+  <div class="shots">
+    <label class="line">写真を撮る<input id="cam" type="file" accept="image/*" capture="environment"></label>
+    <label class="line">写真から選ぶ<input id="lib" type="file" accept="image/*"></label>
+  </div>
+  <div id="photoBox" hidden>
+    <div id="stage"><canvas id="photo"></canvas><div id="box" hidden></div></div>
+    <p id="status" role="status"></p>
+    <div id="nums"></div>
+  </div>
+  <p id="hint">値札とパッケージは別々に撮っても大丈夫。読めた数字は足されていく。</p>
+  <div id="sheetFields"></div>
+  <button id="apply" class="main">この内容で入れる</button>
+</dialog>
+<script src="calc.js"></script>
+<script src="ocr.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
