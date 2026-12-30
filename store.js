@@ -18,10 +18,11 @@ const Store={
   clean(r){
     if(!r||typeof r!=='object') return null;
     const str=(v,n=100)=>typeof v==='string'?v.slice(0,n):'', num=v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<1e8?v:null;
+    const id=v=>typeof v==='string'&&/^[\w-]{1,30}$/.test(v)?v:'';
     const day=str(r.date,10); if(!/^\d{4}-\d\d-\d\d$/.test(day)||Number.isNaN(Date.parse(day))) return null;
     if(num(r.total)===null||!/^[\w-]{1,60}$/.test(r.id||'')) return null;
-    return {id:r.id,date:day,time:/^\d\d:\d\d$/.test(r.time)?r.time:'',store:str(r.store),regno:/^T\d{13}$/.test(r.regno)?r.regno:'',total:r.total,tax:num(r.tax),taxMode:['ex','in'].includes(r.taxMode)?r.taxMode:'',off:num(r.off),
-      items:(Array.isArray(r.items)?r.items:[]).slice(0,300).map(i=>({name:str(i?.name),unit:num(i?.unit),qty:num(i?.qty),off:num(i?.off),amount:num(i?.amount),tax:['8','10'].includes(i?.tax)?i.tax:''})),
+    return {id:r.id,date:day,time:/^\d\d:\d\d$/.test(r.time)?r.time:'',store:str(r.store),regno:/^T\d{13}$/.test(r.regno)?r.regno:'',total:r.total,tax:num(r.tax),taxMode:['ex','in'].includes(r.taxMode)?r.taxMode:'',off:num(r.off),cat:id(r.cat),
+      items:(Array.isArray(r.items)?r.items:[]).slice(0,300).map(i=>({name:str(i?.name),unit:num(i?.unit),qty:num(i?.qty),off:num(i?.off),amount:num(i?.amount),tax:['8','10'].includes(i?.tax)?i.tax:'',cat:id(i?.cat)})),
       createdAt:num(r.createdAt/1e6)!==null?r.createdAt:Date.now(),updatedAt:num(r.updatedAt/1e6)!==null?r.updatedAt:0};
   },
 };

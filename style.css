@@ -115,3 +115,34 @@ header:has(nav[hidden]){padding-bottom:12px}
 #rcShots img{height:150px;border-radius:6px;cursor:zoom-in;flex:none}#rcShots img.big{height:auto;width:100%;cursor:zoom-out}
 .keep{display:flex;align-items:center;gap:10px;min-height:44px}.keep input{width:24px;height:24px;margin:0;accent-color:var(--ink)}
 .main:disabled{opacity:.5}
+.seg{display:flex;border:1.5px solid var(--ink);border-radius:8px;overflow:hidden;background:#fff}
+.seg button{flex:1;border:0;background:none;min-height:44px;font-weight:700}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}.seg button:focus-visible{outline-offset:-5px}
+.term{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+.term .plain{font-size:28px;line-height:1;min-width:48px;text-decoration:none;color:var(--ink)}.term .plain:disabled,.catRow .plain:disabled{opacity:.25}
+.month{margin:0}#compareText{margin:0 0 12px;text-align:right}
+#budgetBox{margin:0 0 14px}.meterText{display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px}
+.meter,.hbar{height:10px;background:#dde1e8;border-radius:4px;overflow:hidden}.meter i,.hbar i{display:block;height:100%;background:var(--ink);border-radius:0 4px 4px 0}
+.meter.over i{background:var(--red)}
+#stats,#trend{background:var(--card);border-radius:10px;padding:14px 12px;margin:14px 0}
+#stats h2,#trend h2{font-size:16px;margin:0 0 10px}
+.donut{display:block;width:200px;margin:14px auto 8px}.donut circle{cursor:pointer}
+.rank{margin-top:8px}.rankRow{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;border:0;border-top:1px solid var(--rule);background:none;text-align:left;cursor:pointer;padding:4px 2px}
+.rankRow span{flex:1;min-width:0;font-weight:700}.rankRow small,.rankBar small,.inRow small{color:var(--sub);font-size:13px}
+.rankRow::after{content:'›';color:var(--sub);transition:transform .15s}.rankRow[aria-expanded=true]::after{transform:rotate(90deg)}
+.sw{flex:none;width:14px;height:14px;border-radius:4px}
+.inside{padding:0 0 8px 22px}.inRow{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px dashed var(--rule)}
+.inRow div{flex:1;min-width:0}.inRow b,.inRow small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inRow select{flex:none;width:122px;min-height:44px;border:1px solid var(--rule);border-radius:8px;background:#fff;padding:0 6px;font-size:16px}
+.rankBar{padding:8px 0;border-top:1px solid var(--rule)}.rankBar>div:first-child{display:flex;gap:8px;align-items:baseline;margin-bottom:4px}
+.rankBar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#monthBars{display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
+#monthBars button{border:0;background:none;padding:0;cursor:pointer;display:block;text-align:center;font-size:13px}
+#monthBars small{display:block;height:20px;font-weight:700;white-space:nowrap;font-size:12px}
+#monthBars div{height:110px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--rule)}
+#monthBars i{width:24px;background:#aab3c2;border-radius:4px 4px 0 0}#monthBars [aria-pressed=true] i{background:var(--ink)}#monthBars [aria-pressed=true] span{font-weight:700}
+#monthBars span{display:block;padding:6px 0;min-height:32px}
+.two{display:grid;grid-template-columns:1.6fr 1fr;gap:6px;margin-bottom:8px}
+#bookList{margin-bottom:16px}
+#setSheet h3{font-size:16px;margin:18px 0 6px}.catRow{display:flex;gap:8px;align-items:center;margin-bottom:6px}.catRow .in{flex:1}.catRow .in input{font-size:16px}
+#catAdd{margin:6px 0 0}#setMsg:empty{display:none}#setMsg{font-weight:700;color:var(--red)}

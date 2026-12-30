@@ -33,12 +33,22 @@
   <div class="under"><button id="toLine" class="line">LINEで送る</button><button id="memoClear" class="plain">買った物を消す</button></div>
 </main>
 <main id="bookView" hidden>
-  <p class="month"><span id="monthName"></span><strong id="monthSum"></strong></p>
+  <div class="seg" id="kinds"><button value="day">日</button><button value="week">週</button><button value="month">月</button></div>
+  <div class="term"><button id="termPrev" class="plain" aria-label="前の期間">‹</button><strong id="termName"></strong><button id="termNext" class="plain" aria-label="次の期間">›</button></div>
+  <p class="month"><span>支出</span><strong id="monthSum"></strong></p>
+  <p id="compareText" class="hintText"></p>
+  <div id="budgetBox" hidden></div>
   <div class="shots"><label class="line">レシートを撮る<input id="rcCam" type="file" accept="image/*" capture="environment"></label><label class="line">写真から選ぶ<input id="rcLib" type="file" accept="image/*" multiple></label></div>
   <button id="rcHand" class="line wide">手で入力する</button>
   <button id="rcResume" class="line wide" hidden>途中のレシートを続ける</button>
   <p id="bookMsg" role="status"></p>
+  <section id="stats" hidden><h2>何に使ったか</h2>
+    <div class="seg" id="tabs"><button value="cat">分類</button><button value="store">店</button><button value="item">商品</button></div>
+    <div id="statBody"></div>
+  </section>
+  <section id="trend" hidden><h2>月ごとの支出</h2><div id="monthBars"></div></section>
   <div id="bookList"></div>
+  <button id="setOpen" class="line wide">分類と予算を決める</button>
   <section class="data"><h2>データの控え</h2>
     <p id="backupInfo"></p>
     <div class="under"><button id="backup" class="line">控えを保存</button><label class="line">控えから戻す<input id="restore" type="file" accept=".json,application/json"></label></div>
@@ -62,6 +72,15 @@
   <div id="sheetFields"></div>
   <button id="apply" class="main">この内容で入れる</button>
 </dialog>
+<dialog id="setSheet" aria-labelledby="setTitle">
+  <div class="sheetHead"><h2 id="setTitle">分類と予算</h2><button id="setClose" class="plain">やめる</button></div>
+  <p id="setMsg" role="status"></p>
+  <div class="f"><label for="budgetIn">1か月の予算（使わないなら空でOK）</label><div class="in"><input id="budgetIn" inputmode="numeric" autocomplete="off"><span>円</span></div></div>
+  <h3>分類</h3>
+  <div id="catRows"></div>
+  <button id="catAdd" class="line wide">＋ 分類を足す</button>
+  <button id="setSave" class="main">保存</button>
+</dialog>
 <dialog id="rcSheet" aria-labelledby="rcTitle">
   <div class="sheetHead"><h2 id="rcTitle"></h2><button id="rcClose" class="plain">やめる</button></div>
   <p id="rcStatus" role="status"></p>
@@ -83,6 +102,8 @@
 <script src="scan.js"></script>
 <script src="receipt.js"></script>
 <script src="store.js"></script>
+<script src="cats.js"></script>
+<script src="stats.js"></script>
 <script src="book.js"></script>
 <script src="memo.js"></script>
 </body>

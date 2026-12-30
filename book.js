@@ -8,8 +8,8 @@ let pref={keepShots:false,backupAt:0}; try{ pref={...pref,...JSON.parse(localSto
 const savePref=()=>{ try{ localStorage.setItem(PREF,JSON.stringify(pref)); }catch{} };
 let list=[], cur=null, shots=[], editing=false, dirty=false, job=0;
 
-const blank=()=>({name:'',unit:null,qty:null,off:null,amount:null,tax:'',check:[]});
-const fresh=()=>({id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),date:'',time:'',store:'',regno:'',items:[],tax:null,taxMode:'',off:null,total:null,check:[],createdAt:Date.now(),updatedAt:0});
+const blank=()=>({name:'',unit:null,qty:null,off:null,amount:null,tax:'',cat:'',check:[]});
+const fresh=()=>({id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),date:'',time:'',store:'',regno:'',items:[],tax:null,taxMode:'',off:null,total:null,cat:'',check:[],createdAt:Date.now(),updatedAt:0});
 const keepDraft=()=>{ dirty=true; if(!editing) try{ localStorage.setItem(DRAFT,JSON.stringify(cur)); }catch{} };
 const dropDraft=()=>{ try{ localStorage.removeItem(DRAFT); }catch{} };
 const draftOf=()=>{ try{ const d=JSON.parse(localStorage.getItem(DRAFT)); return d&&Array.isArray(d.items)&&typeof d.id==='string'?d:null; }catch{ return null; } };
@@ -19,14 +19,10 @@ async function draw(msg){
   if(msg!==undefined) $('bookMsg').textContent=msg;
   try{ list=(await Store.all()).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)||b.createdAt-a.createdAt); }
   catch{ $('bookMsg').textContent='家計簿を開けなかった。アプリを全部閉じて、開き直してみて。'; return; }
-  const ym=today().slice(0,7);
-  $('monthName').textContent=+ym.slice(5)+'月の支出'; $('monthSum').textContent=yen(list.filter(r=>r.date.startsWith(ym)).reduce((a,r)=>a+r.total,0));
-  const months=[...new Set(list.map(r=>r.date.slice(0,7)))];
-  $('bookList').replaceChildren(...months.map(m=>{
-    const rs=list.filter(r=>r.date.startsWith(m)), box=el('section',{className:'monthBox'},el('h2',{textContent:`${+m.slice(0,4)}年${+m.slice(5)}月　${yen(rs.reduce((a,r)=>a+r.total,0))}`}));
-    box.append(...rs.map(r=>{ const names=r.items.map(i=>i.name).filter(Boolean).join('、');
-      return el('button',{className:'rc',onclick:()=>edit(r)},el('span',{},el('b',{textContent:r.store||'店名なし'}),el('small',{textContent:day(r.date)+(names?'　'+names:'')})),el('strong',{textContent:yen(r.total)})); }));
-    return box; }));
+  const rs=Stats.draw(list), box=el('section',{className:'monthBox'},el('h2',{textContent:`レシート（${rs.length}枚）`}));
+  box.append(...rs.map(r=>{ const names=r.items.map(i=>i.name).filter(Boolean).join('、');
+    return el('button',{className:'rc',onclick:()=>edit(r)},el('span',{},el('b',{textContent:r.store||'店名なし'}),el('small',{textContent:day(r.date)+(names?'　'+names:'')})),el('strong',{textContent:yen(r.total)})); }));
+  $('bookList').replaceChildren(...(rs.length?[box]:[]));
   if(!list.length) $('bookList').replaceChildren(el('p',{className:'hintText',textContent:'まだ何も入っていないよ。レシートを撮るか、手で入力してね。'}));
   $('rcResume').hidden=!draftOf();
   $('backupInfo').textContent=pref.backupAt?'最後に控えを保存した日：'+new Date(pref.backupAt).toLocaleDateString('ja-JP'):'まだ控えを保存していないよ。機種変更やデータの削除にそなえて、ときどき保存してね。';
@@ -43,6 +39,12 @@ async function edit(r){
   const mine=job; try{ const im=await Store.image(r.id); if(mine===job&&im){ shots=im.shots; $('rcKeep').checked=true; drawShots(); } }catch{}
 }
 let fid=0;
+// 分類。選んでいない間はアプリの推測を「仮」で出す
+function catPick(obj,find){
+  const id='b'+(++fid), lab=el('label',{htmlFor:id}), s=el('select',{id,onchange(){ obj.cat=this.value; keepDraft(); f.fresh(); }}), f=el('div',{className:'f'},lab,s);
+  f.fresh=()=>{ const g=find(); lab.textContent=g.by==='user'?'分類':g.id?'分類（仮）':'分類（まだ）'; s.replaceChildren(new Option(g.by==='user'?'自動で決める':g.id?Cats.name(g.id):'選んでね','',false,g.by!=='user'),...Cats.list.map(c=>new Option(c.name,c.id,false,g.by==='user'&&c.id===g.id))); };
+  f.fresh(); return f;
+}
 function field(label,obj,key,{type='text',num=false,unit='',list:dl,after}={}){
   const id='b'+(++fid), f=el('div',{className:'f'+(obj.check?.includes(key)?' check':'')});
   const input=el('input',{id,type,value:num?show(obj[key]):obj[key],autocomplete:'off',oninput(){
@@ -57,21 +59,23 @@ function pick(label,obj,key,opts){
   return el('div',{className:'f'},el('label',{htmlFor:id,textContent:label}),s);
 }
 function drawForm(){
-  const c=cur, dl=el('datalist',{id:'stores'}); dl.append(...[...new Set(list.map(r=>r.store).filter(Boolean))].slice(0,50).map(s=>new Option(s)));
-  $('rcHead').replaceChildren(field('買った日',c,'date',{type:'date'}),field('時刻（なくてもOK）',c,'time',{type:'time'}),field('店の名前',c,'store',{list:'stores'}),dl); $('rcHead').children[2].classList.add('full');
+  const picks=[], c=cur, dl=el('datalist',{id:'stores'}); dl.append(...[...new Set(list.map(r=>r.store).filter(Boolean))].slice(0,50).map(s=>new Option(s)));
+  $('rcHead').replaceChildren(field('買った日',c,'date',{type:'date'}),field('時刻（なくてもOK）',c,'time',{type:'time'}),field('店の名前',c,'store',{list:'stores',after:()=>picks.forEach(p=>p.fresh())}),dl); $('rcHead').children[2].classList.add('full');
   $('rcItems').replaceChildren(...c.items.map((it,i)=>{
     const amount=field('金額',it,'amount',{num:true}), calc=()=>{ if(it.unit!==null&&it.qty!==null){ it.amount=it.unit*it.qty; amount.input.value=it.amount; it.check=it.check.filter(k=>k!=='amount'); amount.classList.remove('check'); } };
-    const name=field(`商品${i+1}`,it,'name'); name.classList.add('name');
-    const box=el('section',{className:'item'},el('div',{className:'itemTop'},name,pick('税率',it,'tax',[['','なし'],['8','8%'],['10','10%']]),el('button',{className:'plain',textContent:'消す',onclick(){ c.items.splice(i,1); keepDraft(); drawForm(); }})),
-      el('div',{className:'four'},field('単価',it,'unit',{num:true,after:calc}),field('数量',it,'qty',{num:true,after:calc}),field('値引き',it,'off',{num:true}),amount));
+    const cat=catPick(it,()=>Cats.of(it,c)); picks.push(cat);
+    const name=field(`商品${i+1}`,it,'name',{after:cat.fresh}), tax=pick('税率',it,'tax',[['','なし'],['8','8%'],['10','10%']]); tax.querySelector('select').addEventListener('change',cat.fresh); name.classList.add('name');
+    const box=el('section',{className:'item'},el('div',{className:'itemTop'},name,el('button',{className:'plain',textContent:'消す',onclick(){ c.items.splice(i,1); keepDraft(); drawForm(); }})),
+      el('div',{className:'two'},cat,tax),el('div',{className:'four'},field('単価',it,'unit',{num:true,after:calc}),field('数量',it,'qty',{num:true,after:calc}),field('値引き',it,'off',{num:true}),amount));
     box.querySelector('.plain').setAttribute('aria-label',(it.name||`商品${i+1}`)+'を消す'); return box; }));
   $('rcFoot').replaceChildren(field('全体の値引き',c,'off',{num:true,unit:'円'}),field('消費税',c,'tax',{num:true,unit:'円'}),pick('税の入り方',c,'taxMode',[['','分からない'],['in','値段に入っている'],['ex','あとから足す']]),field('レシートの合計',c,'total',{num:true,unit:'円'}));
+  const whole=catPick(c,()=>Cats.ofReceipt(c)); whole.id='rcWhole'; whole.classList.add('full'); picks.push(whole); $('rcFoot').append(whole);
   sum();
 }
 // 商品から計算した金額。税をあとから足すレシートだけ税を足し、二重に数えない
 const calcOf=c=>{ const goods=c.items.reduce((a,i)=>a+(i.amount||0)-(i.off||0),0); return {goods,all:goods-(c.off||0)+(c.taxMode==='ex'?c.tax||0:0)}; };
 function sum(){
-  const c=cur,{goods,all}=calcOf(c),box=$('rcSum'); if(!c.items.length){ box.replaceChildren(); return; }
+  const c=cur,{goods,all}=calcOf(c),box=$('rcSum'); if($('rcWhole')) $('rcWhole').hidden=c.items.some(i=>i.amount!==null); if(!c.items.length){ box.replaceChildren(); return; }
   const parts=[`商品 ${yen(goods)}`]; if(c.off) parts.push(`値引き −${yen(c.off)}`); if(c.taxMode==='ex'&&c.tax) parts.push(`税 ${yen(c.tax)}`);
   const none=c.items.filter(i=>i.amount===null).length, d=c.total===null?null:c.total-all, out=[el('div',{textContent:parts.join(' ＋ ').replace('＋ 値引き −','− 値引き ')+` ＝ ${yen(all)}`})];
   if(none) out.push(el('div',{textContent:`金額が空の商品が${none}つあるよ`}));
@@ -129,13 +133,14 @@ $('rcSave').onclick=async()=>{
     await Store.put(r,$('rcKeep').checked?shots:null);
   }catch{ $('rcSave').disabled=false; return say('保存できなかった。スマホの空き容量を見てね。入力した内容はまだ残っているよ。'); }
   navigator.storage?.persist?.().catch(()=>{});
+  for(const i of r.items) if(i.cat) Cats.remember(i.name,i.cat); if(r.cat) Cats.rememberStore(r.store,r.cat); Cats.save(); Stats.show(r.date);
   if(!editing) dropDraft(); dirty=false; $('bookMsg').textContent=editing?'直したよ。':`${yen(r.total)} を家計簿に入れたよ。`; $('rcSheet').close();
 };
 $('rcDelete').onclick=async()=>{ if(!confirm('このレシートを消す？ 元には戻せないよ。')) return; try{ await Store.del(cur.id); dirty=false; $('bookMsg').textContent='レシートを消したよ。'; $('rcSheet').close(); }catch{ $('rcStatus').textContent='消せなかった。もう一度試してみて。'; $('rcSheet').scrollTop=0; } };
 
 // ---- 控え ----
 const MEMO='tokurabe-memo-1';
-async function backupText(){ let memo=null; try{ memo=JSON.parse(localStorage.getItem(MEMO)); }catch{} return JSON.stringify({app:'TOKURABE',version:1,savedAt:new Date().toISOString(),receipts:await Store.all(),memo}); }
+async function backupText(){ let memo=null; try{ memo=JSON.parse(localStorage.getItem(MEMO)); }catch{} return JSON.stringify({app:'TOKURABE',version:1,savedAt:new Date().toISOString(),receipts:await Store.all(),memo,cats:Cats.data()}); }
 $('backup').onclick=async()=>{
   try{ const url=URL.createObjectURL(new Blob([await backupText()],{type:'application/json'})), a=el('a',{href:url,download:`tokurabe-${today()}.json`}); document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000); pref.backupAt=Date.now(); savePref(); draw('控えを保存したよ。「ダウンロード」の中を見てね。'); }
   catch{ $('bookMsg').textContent='控えを作れなかった。'; }
@@ -145,8 +150,9 @@ async function restore(text){
   if(d?.app!=='TOKURABE'||!Array.isArray(d.receipts)) return 'TOKURABEの控えではないみたい。';
   if(d.version>1) return '新しい版の控えだよ。アプリを新しくしてから戻してね。';
   const good=d.receipts.map(r=>Store.clean(r)).filter(Boolean), now=new Map((await Store.all()).map(r=>[r.id,r])), add=good.filter(r=>!now.has(r.id)||now.get(r.id).updatedAt<r.updatedAt);
-  if(!confirm(`控えから、レシート${add.length}件とお買い物メモを足す？ 今あるデータは消えないよ。`)) return '戻すのをやめたよ。';
+  if(!confirm(`控えから、レシート${add.length}件とお買い物メモ・分類を足す？ 今あるデータは消えないよ。`)) return '戻すのをやめたよ。';
   await Store.putMany(add);
+  Cats.merge(d.cats);
   // メモは、今ない物だけ足す
   let memo; try{ memo=JSON.parse(localStorage.getItem(MEMO)); }catch{} memo||={view:'book',place:'food',lists:{},hist:{}}; memo.lists||={}; memo.hist||={};
   for(const p of ['food','drug','hyaku','want']) for(const [k,make] of [['lists',x=>({t:x.t.slice(0,100),done:!!x.done})],['hist',x=>({t:x.t.slice(0,100),n:+x.n||1,at:+x.at||0})]]){
@@ -157,5 +163,6 @@ async function restore(text){
 $('restore').onchange=async function(){ const f=this.files[0]; this.value=''; if(!f) return; let m; try{ m=await restore(await f.text()); }catch{ m='戻せなかった。もう一度試してみて。'; }
   if(m.ok){ try{ sessionStorage.setItem('tokurabe-msg',m.ok); }catch{} location.reload(); } else draw(m); };
 try{ const m=sessionStorage.getItem('tokurabe-msg'); if(m){ sessionStorage.removeItem('tokurabe-msg'); $('bookMsg').textContent=m; } }catch{}
+Stats.bind(draw);
 return {draw};
 })();
