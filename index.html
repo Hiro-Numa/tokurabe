@@ -8,12 +8,12 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="kurasist-192.png">
 <link rel="apple-touch-icon" href="kurasist-192.png">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <header>
   <h1>KURASIST</h1>
-  <div class="views"><button id="toCompare">くらべる</button><button id="toMemo">お買い物メモ</button><button id="toBook">家計簿</button></div>
+  <div class="views"><button id="toCompare">くらべる</button><button id="toMemo">お買い物メモ</button><button id="toBook">家計簿</button><button id="toPrice">底値</button></div>
   <nav id="cats" aria-label="比べるもの"></nav>
 </header>
 <main id="compareView">
@@ -51,8 +51,17 @@
   <section class="data"><h2>データの控え</h2>
     <p id="backupInfo"></p>
     <div class="under"><button id="backup" class="line">控えを保存</button><label class="line">控えから戻す<input id="restore" type="file" accept=".json,application/json"></label></div>
-    <p>家計簿とお買い物メモは、このスマホの中だけにあるよ。控えにレシートの写真は入らない。</p>
+    <p>家計簿・お買い物メモ・底値のまとめ方と容量は、このスマホの中だけにあるよ。控えにレシートの写真は入らない。</p>
   </section>
+</main>
+<main id="priceView" hidden>
+  <p class="basis">値段は<strong>税込・値引き後の1個あたり</strong></p>
+  <div class="in search"><input id="prFind" type="search" maxlength="100" autocomplete="off" enterkeyhint="search" placeholder="商品を探す" aria-label="商品を探す"></div>
+  <p id="prMsg" role="status"></p>
+  <section id="prHints" hidden></section>
+  <div class="prBar"><span id="prCount"></span><select id="prSort" aria-label="並べ方"><option value="new">最近買った順</option><option value="often">よく買う順</option><option value="name">名前の順</option></select></div>
+  <div id="prList"></div>
+  <p class="hintText">家計簿のレシートに入っている商品から計算しているよ。値引きは商品ごとの分だけで、レシート全体の値引きは入れていない。</p>
 </main>
 <footer id="result" aria-live="polite"></footer>
 
@@ -80,6 +89,30 @@
   <button id="catAdd" class="line wide">＋ 分類を足す</button>
   <button id="setSave" class="main">保存</button>
 </dialog>
+<dialog id="prSheet" aria-labelledby="prTitle">
+  <div class="sheetHead"><h2 id="prTitle"></h2><button id="prClose" class="plain">閉じる</button></div>
+  <p id="prNote" role="status"></p>
+  <div id="prBody"></div>
+</dialog>
+<dialog id="mgSheet" aria-labelledby="mgTitle">
+  <div class="sheetHead"><h2 id="mgTitle">同じ商品をまとめる</h2><button id="mgClose" class="plain">やめる</button></div>
+  <p id="mgText" class="hintText"></p>
+  <p id="mgMsg" role="alert"></p>
+  <div class="in search"><input id="mgFind" type="search" maxlength="100" autocomplete="off" placeholder="商品を探す" aria-label="まとめる商品を探す"></div>
+  <div id="mgList"></div>
+  <div class="stick"><button id="mgSave" class="main">まとめる</button></div>
+</dialog>
+<dialog id="szSheet" aria-labelledby="szTitle">
+  <div class="sheetHead"><h2 id="szTitle"></h2><button id="szClose" class="plain">やめる</button></div>
+  <p id="szText" class="hintText"></p>
+  <p id="szMsg" role="alert"></p>
+  <div class="grid"><div class="f"><label for="szN">1つの量</label><div class="in"><input id="szN" inputmode="decimal" autocomplete="off"><select id="szU" aria-label="単位"></select></div></div>
+  <div class="f"><label for="szC">入り数</label><div class="in"><input id="szC" inputmode="decimal" autocomplete="off"></div></div></div>
+  <p class="hintText">例：豚こま 300gなら「300 g・入り数1」。350mlの6缶パックなら「350 ml・入り数6」。卵10個入りなら「10 個・入り数1」。</p>
+  <label class="keep" id="szAllBox"><input id="szAll" type="checkbox"><span>まとめた名前ぜんぶに使う</span></label>
+  <button id="szSave" class="main">保存</button>
+  <button id="szDel" class="plain wide">容量を消す</button>
+</dialog>
 <dialog id="rcSheet" aria-labelledby="rcTitle">
   <div class="sheetHead"><h2 id="rcTitle"></h2><button id="rcClose" class="plain">やめる</button></div>
   <p id="rcStatus" role="status"></p>
@@ -95,15 +128,17 @@
   <button id="rcSave" class="main">家計簿に入れる</button>
   <button id="rcDelete" class="plain wide" hidden>このレシートを消す</button>
 </dialog>
-<script src="calc.js?v=12"></script>
-<script src="ocr.js?v=12"></script>
-<script src="app.js?v=12"></script>
-<script src="scan.js?v=12"></script>
-<script src="receipt.js?v=12"></script>
-<script src="store.js?v=12"></script>
-<script src="cats.js?v=12"></script>
-<script src="stats.js?v=12"></script>
-<script src="book.js?v=12"></script>
-<script src="memo.js?v=12"></script>
+<script src="calc.js?v=13"></script>
+<script src="ocr.js?v=13"></script>
+<script src="app.js?v=13"></script>
+<script src="scan.js?v=13"></script>
+<script src="receipt.js?v=13"></script>
+<script src="store.js?v=13"></script>
+<script src="cats.js?v=13"></script>
+<script src="prices.js?v=13"></script>
+<script src="stats.js?v=13"></script>
+<script src="book.js?v=13"></script>
+<script src="pview.js?v=13"></script>
+<script src="memo.js?v=13"></script>
 </body>
 </html>

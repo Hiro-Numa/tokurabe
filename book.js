@@ -25,6 +25,7 @@ async function draw(msg){
   $('bookList').replaceChildren(...(rs.length?[box]:[]));
   if(!list.length) $('bookList').replaceChildren(el('p',{className:'hintText',textContent:'まだ何も入っていないよ。レシートを撮るか、手で入力してね。'}));
   $('rcResume').hidden=!draftOf();
+  Pview.draw();
   $('backupInfo').textContent=pref.backupAt?'最後に控えを保存した日：'+new Date(pref.backupAt).toLocaleDateString('ja-JP'):'まだ控えを保存していないよ。機種変更やデータの削除にそなえて、ときどき保存してね。';
 }
 
@@ -141,7 +142,7 @@ $('rcDelete').onclick=async()=>{ if(!confirm('このレシートを消す？ 元
 // ---- 控え ----
 // 控えの中の印（app:'TOKURABE'）と保存場所の名前は、前のデータを読めるように昔の名前のまま
 const MEMO='tokurabe-memo-1';
-async function backupText(){ let memo=null; try{ memo=JSON.parse(localStorage.getItem(MEMO)); }catch{} return JSON.stringify({app:'TOKURABE',version:1,savedAt:new Date().toISOString(),receipts:await Store.all(),memo,cats:Cats.data()}); }
+async function backupText(){ let memo=null; try{ memo=JSON.parse(localStorage.getItem(MEMO)); }catch{} return JSON.stringify({app:'TOKURABE',version:1,savedAt:new Date().toISOString(),receipts:await Store.all(),memo,cats:Cats.data(),prices:Prices.data()}); }
 $('backup').onclick=async()=>{
   try{ const url=URL.createObjectURL(new Blob([await backupText()],{type:'application/json'})), a=el('a',{href:url,download:`kurasist-${today()}.json`}); document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000); pref.backupAt=Date.now(); savePref(); draw('控えを保存したよ。「ダウンロード」の中を見てね。'); }
   catch{ $('bookMsg').textContent='控えを作れなかった。'; }
@@ -151,19 +152,19 @@ async function restore(text){
   if(d?.app!=='TOKURABE'||!Array.isArray(d.receipts)) return 'KURASISTの控えではないみたい。';
   if(d.version>1) return '新しい版の控えだよ。アプリを新しくしてから戻してね。';
   const good=d.receipts.map(r=>Store.clean(r)).filter(Boolean), now=new Map((await Store.all()).map(r=>[r.id,r])), add=good.filter(r=>!now.has(r.id)||now.get(r.id).updatedAt<r.updatedAt);
-  if(!confirm(`控えから、レシート${add.length}件とお買い物メモ・分類を足す？ 今あるデータは消えないよ。`)) return '戻すのをやめたよ。';
+  if(!confirm(`控えから、レシート${add.length}件とお買い物メモ・分類・底値のまとめ方と容量を足す？ 今あるデータは消えないよ。`)) return '戻すのをやめたよ。';
   await Store.putMany(add);
-  Cats.merge(d.cats);
+  Cats.merge(d.cats); const priceOk=Prices.merge(d.prices);
   // メモは、今ない物だけ足す
   let memo; try{ memo=JSON.parse(localStorage.getItem(MEMO)); }catch{} memo||={view:'book',place:'food',lists:{},hist:{}}; memo.lists||={}; memo.hist||={};
   for(const p of ['food','drug','hyaku','want']) for(const [k,make] of [['lists',x=>({t:x.t.slice(0,100),done:!!x.done})],['hist',x=>({t:x.t.slice(0,100),n:+x.n||1,at:+x.at||0})]]){
     const src=d.memo?.[k]?.[p]; if(!Array.isArray(src)) continue; const to=memo[k][p] ||= []; for(const x of src) if(typeof x?.t==='string'&&x.t&&!to.some(y=>y.t===x.t)) to.push(make(x)); }
   localStorage.setItem(MEMO,JSON.stringify(memo));
-  const bad=d.receipts.length-good.length; return {ok:`レシート${add.length}件を戻したよ。`+(bad?`${bad}件は形がおかしくて戻せなかった。`:'')};
+  const bad=d.receipts.length-good.length; return {ok:`レシート${add.length}件を戻したよ。`+(bad?`${bad}件は形がおかしくて戻せなかった。`:'')+(priceOk?'':'底値のまとめ方と容量は戻せなかった。スマホの空き容量を見てね。')};
 }
 $('restore').onchange=async function(){ const f=this.files[0]; this.value=''; if(!f) return; let m; try{ m=await restore(await f.text()); }catch{ m='戻せなかった。もう一度試してみて。'; }
   if(m.ok){ try{ sessionStorage.setItem('tokurabe-msg',m.ok); }catch{} location.reload(); } else draw(m); };
 try{ const m=sessionStorage.getItem('tokurabe-msg'); if(m){ sessionStorage.removeItem('tokurabe-msg'); $('bookMsg').textContent=m; } }catch{}
 Stats.bind(draw);
-return {draw};
+return {draw,edit};
 })();

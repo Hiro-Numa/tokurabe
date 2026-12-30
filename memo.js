@@ -25,8 +25,8 @@ function add(text){ put(memo.place,text); remember(memo.place,text); keep(); dra
 
 function drawView(){
   const v=memo.view;
-  $('compareView').hidden=$('result').hidden=$('cats').hidden=v!=='compare'; $('memoView').hidden=v!=='memo'; $('bookView').hidden=v!=='book';
-  for(const [id,k] of [['toCompare','compare'],['toMemo','memo'],['toBook','book']]) $(id).setAttribute('aria-pressed',v===k);
+  $('compareView').hidden=$('result').hidden=$('cats').hidden=v!=='compare'; $('memoView').hidden=v!=='memo'; $('bookView').hidden=v!=='book'; $('priceView').hidden=v!=='price';
+  for(const [id,k] of [['toCompare','compare'],['toMemo','memo'],['toBook','book'],['toPrice','price']]) $(id).setAttribute('aria-pressed',v===k);
 }
 function drawPlaces(){
   $('place').replaceChildren(...Object.entries(PLACES).map(([k,n])=>{
@@ -71,12 +71,13 @@ const lineText=p=>`【${PLACES[p]}】\n`+left(p).map(x=>'・'+x.t).join('\n');
 $('toCompare').onclick=()=>{ memo.view='compare'; keep(); drawView(); };
 $('toMemo').onclick=()=>{ memo.view='memo'; keep(); drawView(); drawMemo(); };
 $('toBook').onclick=()=>{ memo.view='book'; keep(); drawView(); Book.draw(); };
+$('toPrice').onclick=()=>{ memo.view='price'; keep(); drawView(); Pview.draw(); };
 $('place').onchange=function(){ memo.place=this.value; tidy=false; $('memoText').value=''; keep(); drawMemo(); };
 $('memoForm').onsubmit=e=>{ e.preventDefault(); const t=$('memoText').value; $('memoText').value=''; add(t); $('memoText').focus(); };
 $('memoText').oninput=()=>{ tidy=false; drawHist(); };
 $('tidy').onclick=()=>{ tidy=!tidy; drawHist(); };
 $('memoClear').onclick=()=>{ memo.lists[memo.place]=left(memo.place); keep(); drawMemo(); };
 $('toLine').onclick=()=>{ location.href='https://line.me/R/share?text='+encodeURIComponent(lineText(memo.place)); };
-if(!['compare','memo','book'].includes(memo.view)) memo.view='compare';
-drawView(); drawMemo(); if(memo.view==='book') Book.draw();
+if(!['compare','memo','book','price'].includes(memo.view)) memo.view='compare';
+drawView(); drawMemo(); if(memo.view==='book') Book.draw(); if(memo.view==='price') Pview.draw();
 }

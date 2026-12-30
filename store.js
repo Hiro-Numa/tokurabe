@@ -14,6 +14,8 @@ const Store={
   put(r,shots){ return this.run(['receipts','images'],'readwrite',(s,i)=>{ s.put(r); shots?.length?i.put({id:r.id,shots}):i.delete(r.id); }); },
   putMany(l){ return this.run(['receipts'],'readwrite',s=>{ l.forEach(r=>s.put(r)); }); },
   del(id){ return this.run(['receipts','images'],'readwrite',(s,i)=>{ s.delete(id); i.delete(id); }); },
+  // 1個の中身：量 n・単位 u・入り数 c。おかしい物は null
+  size(v){ const ok=x=>typeof x==='number'&&x>0&&x<1e6; return v&&ok(v.n)&&ok(v.c)&&Object.hasOwn(FREE,v.u)?{n:v.n,u:v.u,c:v.c}:null; },
   // 外から来たデータ（控え・途中の下書き）を、決まった形にそろえる。おかしい物は null
   clean(r){
     if(!r||typeof r!=='object') return null;
@@ -22,7 +24,7 @@ const Store={
     const day=str(r.date,10); if(!/^\d{4}-\d\d-\d\d$/.test(day)||Number.isNaN(Date.parse(day))) return null;
     if(num(r.total)===null||!/^[\w-]{1,60}$/.test(r.id||'')) return null;
     return {id:r.id,date:day,time:/^\d\d:\d\d$/.test(r.time)?r.time:'',store:str(r.store),regno:/^T\d{13}$/.test(r.regno)?r.regno:'',total:r.total,tax:num(r.tax),taxMode:['ex','in'].includes(r.taxMode)?r.taxMode:'',off:num(r.off),cat:id(r.cat),
-      items:(Array.isArray(r.items)?r.items:[]).slice(0,300).map(i=>({name:str(i?.name),unit:num(i?.unit),qty:num(i?.qty),off:num(i?.off),amount:num(i?.amount),tax:['8','10'].includes(i?.tax)?i.tax:'',cat:id(i?.cat)})),
+      items:(Array.isArray(r.items)?r.items:[]).slice(0,300).map(i=>({name:str(i?.name),unit:num(i?.unit),qty:num(i?.qty),off:num(i?.off),amount:num(i?.amount),tax:['8','10'].includes(i?.tax)?i.tax:'',cat:id(i?.cat),...(this.size(i?.size)?{size:this.size(i.size)}:{})})),
       createdAt:num(r.createdAt/1e6)!==null?r.createdAt:Date.now(),updatedAt:num(r.updatedAt/1e6)!==null?r.updatedAt:0};
   },
 };

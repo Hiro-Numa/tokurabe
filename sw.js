@@ -1,7 +1,7 @@
 // 電波がなくても開けるように、使ったファイルを端末に残す
 // 更新する時は V と、index.html の ?v= を同じ数字に上げる
-const V='12', SHELL='shell-'+V, PARTS='parts-7.0.0';
-const FILES=['./','index.html','style.css','calc.js','ocr.js','app.js','memo.js','scan.js','receipt.js','store.js','cats.js','stats.js','book.js','manifest.webmanifest','kurasist-192.png','kurasist-512.png','kurasist-mask-512.png'];
+const V='13', SHELL='shell-'+V, PARTS='parts-7.0.0';
+const FILES=['./','index.html','style.css','calc.js','ocr.js','app.js','memo.js','scan.js','receipt.js','store.js','cats.js','prices.js','stats.js','book.js','pview.js','manifest.webmanifest','kurasist-192.png','kurasist-512.png','kurasist-mask-512.png'];
 // 同じ版が全部そろった時だけ入れ替える。古いファイルが混ざったら、入れずに次の機会にやり直す
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const got=await Promise.all(FILES.map(async f=>{ const r=await fetch(f+'?v='+V,{cache:'reload'}); if(!r.ok) throw new Error(f); return [f,r]; }));

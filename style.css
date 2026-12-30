@@ -145,3 +145,30 @@ header:has(nav[hidden]){padding-bottom:12px}
 #bookList{margin-bottom:16px}
 #setSheet h3{font-size:16px;margin:18px 0 6px}.catRow{display:flex;gap:8px;align-items:center;margin-bottom:6px}.catRow .in{flex:1}.catRow .in input{font-size:16px}
 #catAdd{margin:6px 0 0}#setMsg:empty{display:none}#setMsg{font-weight:700;color:var(--red)}
+.views{grid-template-columns:auto auto auto auto}.views button{padding:4px 6px}
+.basis{margin:0 0 10px;font-size:14px;color:var(--sub)}.basis strong{color:var(--ink);background:var(--tag);padding:2px 6px;border-radius:4px}
+.search input{font-size:17px;font-weight:400}
+#prMsg:empty,#prNote:empty,#mgMsg:empty,#szMsg:empty{display:none}#prMsg,#prNote{font-weight:700;margin:10px 0}#mgMsg,#szMsg{font-weight:700;color:var(--red)}
+.prBar{display:flex;justify-content:space-between;align-items:center;margin:10px 0 6px;color:var(--sub);font-size:14px}.prBar select{border:1px solid var(--rule);border-radius:8px;background:#fff;min-height:44px;padding:0 8px;font-size:16px;color:var(--ink)}
+.prBox{background:var(--card);border-radius:10px;overflow:hidden;margin-bottom:12px}
+.pr,.his{display:flex;width:100%;align-items:center;gap:10px;text-align:left;border:0;background:none;padding:10px 12px;min-height:60px;cursor:pointer}.pr+.pr{border-top:1px solid var(--rule)}
+.pr:focus-visible,.his:focus-visible{outline-offset:-3px}
+.pr span,.his span{flex:1;min-width:0}.pr b,.pr small,.his b,.his small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr small,.his small,.nameRow small,.mg small,.hintPair small,.hisMore small{color:var(--sub);font-size:13px}
+.pr .prNow{flex:none;text-align:right}.pr strong,.his strong{font-size:18px;white-space:nowrap}
+#prHints{background:var(--card);border-left:5px solid var(--tag);padding:12px;margin:12px 0}#prHints h2{font-size:16px}#prHints .hintText{margin:2px 0 6px}
+.hintPair{border-top:1px solid var(--rule);padding:8px 0}.hintPair>div{display:flex;gap:8px;align-items:baseline;justify-content:space-between}.hintPair b{min-width:0;overflow-wrap:anywhere}.hintPair small{flex:none;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hintPair .hintBtns{margin-top:6px;justify-content:flex-start;align-items:center}
+#prTitle{min-width:0;overflow-wrap:anywhere}#prBody>.seg{margin:8px 0 10px;overflow-x:auto}#prBody>.seg button{white-space:nowrap}
+.last{background:var(--card);border-radius:10px;padding:12px 14px}.last span,.last small{display:block;color:var(--sub);font-size:14px}.last strong{font-size:34px;line-height:1.25}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.tiles>div{background:var(--card);border-radius:10px;padding:10px 12px;min-width:0}
+.tiles span,.tiles small{display:block;color:var(--sub);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tiles strong{font-size:22px;line-height:1.3}
+.warn{border-left:5px solid #a86400;background:#fff4cf;padding:8px 10px;margin:8px 0;font-size:14px}
+.block{background:var(--card);border-radius:10px;padding:12px;margin:12px 0}.block h3{font-size:16px;margin:0 0 6px}.block .hintText{margin:0 0 6px}
+.line1{display:block;width:100%;touch-action:pan-y;cursor:pointer}.line1 text{font-size:12px;fill:var(--ink)}.line1 .gridl{stroke:var(--rule);stroke-width:1}.line1 .path{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+.line1 circle{fill:var(--ink);stroke:var(--card);stroke-width:2}.line1 circle.low{fill:var(--red)}
+.hisRow{border-top:1px solid var(--rule)}.his{padding:8px 0}.his::after{content:'›';color:var(--sub);transition:transform .15s}.his[aria-expanded=true]::after{transform:rotate(90deg)}
+.hisMore{padding:0 0 10px}.hisMore div{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+.nameRow{display:flex;gap:6px;align-items:center;border-top:1px solid var(--rule);padding:8px 0}.nameRow div{flex:1;min-width:0}.nameRow b,.nameRow small{display:block;overflow-wrap:anywhere}.nameRow .line{padding:8px 10px;font-size:14px}
+.mg{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 12px;background:var(--card);cursor:pointer}.mg+.mg{border-top:1px solid var(--rule)}.mg input{flex:none;width:24px;height:24px;margin:0;accent-color:var(--ink)}.mg span{min-width:0}.mg b,.mg small{display:block;overflow-wrap:anywhere}
+#mgList{margin-top:10px}.stick{position:sticky;bottom:-16px;background:var(--bg);padding:0 0 max(16px,env(safe-area-inset-bottom))}
