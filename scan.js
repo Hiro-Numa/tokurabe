@@ -93,7 +93,8 @@ const Scan={
         const r=(await w.recognize(this.cut(flat.c,o.s,H,44,true))).data; o.nums.push([r.text.trim(),Math.round(r.confidence)]);
         // 文字の数より読めた数字が少ない時は、先頭の「¥」を外して読み直す
         const big=o.s.box.filter(b=>b.h>H*.55).sort((a,b)=>a.x0-b.x0), seen=(o.text.match(/\d/g)||[]).length;
-        if(!/^[¥￥\\]/.test(o.text)&&big.length>seen+1&&big.length>2){ const box=o.s.box.filter(b=>b.x0>=big[1].x0-2); const q=(await w.recognize(this.cut(flat.c,{...o.s,box,x0:big[1].x0},H,44))).data; o.nums.push([q.text.trim(),Math.round(q.confidence)]); }
+        o.n=big.length;
+        if(big.length>seen+1&&big.length>2){ const box=o.s.box.filter(b=>b.x0>=big[1].x0-2); const q=(await w.recognize(this.cut(flat.c,{...o.s,box,x0:big[1].x0},H,44))).data; o.nums.push([q.text.trim(),Math.round(q.confidence)]); }
         done+=L.length*.6/P.length; tick(Math.min(1,done/all)); }
     } finally { await w.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:''}); }
     // 紙の傾きの分だけ高さを直して、右の金額と左の商品名をそろえる

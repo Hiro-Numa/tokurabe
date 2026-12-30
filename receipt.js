@@ -6,13 +6,17 @@ const Receipt={
     const pt=new Map(); let n=0;
     const add=(raw,w)=>{ const t=raw.normalize('NFKC').replace(/\s/g,''), m=t.match(/(-|▲|△)?[¥\\]?(-|▲|△)?((?:\d[\d,.]*)?\d)[^\d]*$/); if(!m) return;
       const d=m[3].replace(/[,.]/g,''); if(d.length>7||(d.length>1&&d[0]==='0')) return;
+      if(o.n&&d.length<o.n-1) w*=.35; // 見えている文字より桁が少ない読みは弱くする
       const v=(m[1]||m[2]?-1:1)*+d; pt.set(v,(pt.get(v)||0)+w); n++; };
     if(/^\D{0,4}[\d,. /]+\D{0,3}$/.test(o.text.normalize('NFKC'))&&!/\//.test(o.text)) add(o.text,/[¥\\]/.test(o.text)?40:10);
     o.nums.forEach(([t,c])=>add(t,c<15?4:c+25));
     if(!pt.size) return null;
     const s=[...pt].sort((a,b)=>b[1]-a[1]), sum=s.reduce((a,b)=>a+b[1],0);
-    return {v:s[0][0],alt:s.slice(1).filter(x=>x[1]>sum*.08).map(x=>x[0]),sure:s[0][1]/sum>.75&&n>2};
+    return {v:s[0][0],alt:s.slice(1).filter(x=>x[1]>sum*.08).map(x=>x[0]),sure:s[0][1]/sum>.75&&n>2&&!(this.lost(s[0][0],o.n)&&!/[^\d,.¥\\]\s*$/.test(o.text)),n:o.n};
   },
+  lost:(v,n)=>!!n&&String(Math.abs(v)).length<n-1,
+  // 「外8%」「(分10%タイショ」「合計」など、商品ではない行。1文字読み違えても見分ける
+  isTail:t=>/小計|合計|[外内]税|お預|お釣|釣り|現金|税計|クレジット/.test(t)||/^[^\d時]?計$/.test(t)||/^[(（]?[^\d]{0,2}(8|10)[%タ]/.test(t)&&!/引/.test(t)||/(8|10)%?(対象|タイシ|タイッ)/.test(t),
   isPrice(o){
     if(o.x1<.68||!o.nums.length) return false;
     const t=this.tidy(o.text).replace(/ /g,'');
@@ -34,12 +38,18 @@ const Receipt={
     // 左の文字を行にまとめる
     const rows=[]; for(const o of N){ if(!o.t) continue; const r=rows.find(r=>Math.abs(r.cy-o.cy)<.6&&(o.x0>=r.x1-.02||o.x1<=r.x0+.02)); if(r){ r.p.push(o); r.x0=Math.min(r.x0,o.x0); r.x1=Math.max(r.x1,o.x1); } else rows.push({cy:o.cy,x0:o.x0,x1:o.x1,p:[o]}); }
     for(const r of rows) r.t=this.tidy(r.p.sort((a,b)=>a.x0-b.x0).map(o=>o.t).join(' '));
-    const legend=/軽減|軽滅/.test(all), END=/小計|合計|[外内]税|お預|お釣|釣り|現金|税計|クレジット/, isOff=/割引|値引|引き|クーポン/;
-    let tail=false, parts=[], taxSum=null, kind='';
+    const legend=/軽減|軽滅/.test(all), isOff=/割引|値引|引き|クーポン/;
+    let tail=false, tailP=[], parts=[], taxSum=null, kind='';
     const near=(p,lo,hi)=>rows.filter(r=>!r.used&&r.cy-p.cy>=lo&&r.cy-p.cy<=hi).sort((a,b)=>Math.abs(a.cy-p.cy)-Math.abs(b.cy-p.cy))[0];
     for(const p of P){
       let r=near(p,-.62,.62);
-      if(r&&END.test(r.t.replace(/ /g,''))) tail=true;
+      let sub=false;
+      if(!tail){
+        const rt=r?r.t.replace(/ /g,''):'', sofar=out.items.reduce((a,i)=>a+i.amount-(i.off||0),0);
+        if(r&&this.isTail(rt)){ tail=true; sub=/^[^\d合]?計$/.test(rt); }
+        // 名前が読めなくても、そこまでの商品の合計とぴったり同じなら小計
+        else if(out.items.length>2&&rt.length<5&&p.v===sofar){ tail=sub=true; }
+      }
       if(!tail){
         if(!r) r=near(p,-1.75,-.6);
         const last=out.items.at(-1);
@@ -47,7 +57,7 @@ const Receipt={
         if(r) r.used=true;
         const t=r?r.t:'';
         if(p.v<0||isOff.test(t)){ if(last){ last.off=(last.off||0)+Math.abs(p.v); if(!p.sure) last.check.push('off'); } else { out.off=Math.abs(p.v); out.check.push('off'); } continue; }
-        const it={name:t,unit:null,qty:null,off:null,amount:p.v,tax:'',check:[],alt:p.alt};
+        const it={name:t,unit:null,qty:null,off:null,amount:p.v,tax:'',check:[],alt:p.alt,n:p.n};
         const q=this.qty(t);
         if(q&&q[0]*q[1]===p.v||q&&/^\W*\d+ ?(コ|個|点|ケ)? ?[xX*]/.test(t)){
           const up=rows.filter(x=>!x.used&&x.cy<r.cy-.6&&x.cy>r.cy-2.8).sort((a,b)=>b.cy-a.cy)[0];
@@ -62,20 +72,26 @@ const Receipt={
         if(!p.sure) it.check.push('amount');
         out.items.push(it); continue;
       }
-      if(!r) continue; r.used=true;
-      const t=r.t.replace(/ /g,''), note=x=>{ if(!p.sure) out.check.push(x); };
+      tailP.push(p); if(!r&&!sub) continue; if(r) r.used=true;
+      const t=(r?r.t:'').replace(/ /g,''), note=x=>{ if(!p.sure) out.check.push(x); };
       if(/外/.test(t)) kind||='ex'; if(/内/.test(t)&&/税|%/.test(t)) kind||='in';
-      if(/小計/.test(t)){ if(out.subtotal===null){ out.subtotal=p.v; out.subAlt=p.alt; } }
+      if(sub||/小計/.test(t)){ if(out.subtotal===null){ out.subtotal=p.v; out.subAlt=p.alt; } }
       else if(/税合計|税計|税額計|消費税/.test(t)&&!/対象|%/.test(t)){ if(taxSum===null){ taxSum=p.v; note('tax'); } }
-      else if(/合計/.test(t)&&!/税|点/.test(t)){ if(out.total===null){ out.total=p.v; out.totAlt=p.alt; note('total'); } }
+      else if(/合計/.test(t)&&!/税|点/.test(t)&&!(out.subtotal!==null&&p.v<out.subtotal-(out.off||0))){ if(out.total===null){ out.total=p.v; out.totAlt=p.alt; note('total'); } }
       else if(/(^|\D)(8|10)%/.test(t)){ if(!/対象|タイ|^\(|\)$/.test(t)&&!/\)$/.test(p.t)) parts.push(p); }
       else if(isOff.test(t)&&out.total===null){ out.off=(out.off||0)+Math.abs(p.v); note('off'); }
     }
     if(taxSum!==null) out.tax=taxSum; else if(parts.length){ out.tax=parts.reduce((a,p)=>a+p.v,0); if(parts.some(p=>!p.sure)) out.check.push('tax'); }
+    const weak=[]; // 多数決で負けた読みを使った所。計算が合っても「見てね」を残す
+    // 読みが割れた小計・合計は、小計＋税＝合計になる方を選ぶ
+    if(out.subtotal!==null&&out.tax!==null&&out.total!==null&&out.subtotal!==out.total){ const f=out.off||0, hit=[]; for(const a of [out.subtotal,...out.subAlt]) for(const b of [out.total,...out.totAlt]) if(a-f+out.tax===b) hit.push([a,b]); if(hit.length===1){ if(hit[0][1]!==out.total) weak.push('total','tax'); [out.subtotal,out.total]=hit[0]; } }
+    // 「合計」の文字が読めなくても、小計＋税と同じ金額が下にあれば合計
+    if(out.total===null&&out.subtotal!==null&&out.tax!==null){ const v=out.subtotal-(out.off||0)+out.tax; const q=tailP.find(p=>p.v===v)||tailP.find(p=>p.alt.includes(v)); if(q){ out.total=v; if(q.v!==v) weak.push('total','tax'); } }
     // 小計・税・合計のつじつまで、税が外か内かを決める
     const {subtotal:s,tax:x,total:g,off:f}=out;
     if(s!==null&&g!==null&&x!==null&&s-(f||0)+x===g) out.taxMode='ex'; else if(s!==null&&s-(f||0)===g) out.taxMode='in'; else out.taxMode=kind;
     if(out.taxMode==='ex'&&s-(f||0)+x===g) out.check=out.check.filter(c=>c!=='tax'&&c!=='total');
+    out.check=[...new Set([...out.check,...weak])];
     // 商品を足して小計になる読み方が1通りだけなら、それに決める
     const net=out.items.reduce((a,i)=>a+i.amount-(i.off||0),0), goal=s??(out.taxMode==='in'?g:null);
     if(goal!==null&&out.items.length){
@@ -84,8 +100,13 @@ const Receipt={
           const it=out.items[i]; for(const v of [it.amount,...it.alt.filter(v=>v>0).slice(0,2)]) go(i+1,sum+v-(it.off||0),[...pick,v]); };
         if(out.items.filter(i=>i.alt.length).length<=9) go(0,0,[]);
         if(hits.length===1) out.items.forEach((i,k)=>{ i.amount=hits[0][k]; i.check=i.check.filter(c=>c!=='amount'); }); }
+      // 先頭の桁が欠けた金額は、小計と合う直し方が1通りの時だけ直し、「見てね」の印を残す
+      const gap=goal-out.items.reduce((a,i)=>a+i.amount-(i.off||0),0), C=[];
+      if(gap>0){ out.items.forEach((i,k)=>{ if(this.lost(i.amount,i.n)){ const u=10**String(i.amount).length; for(let d=1;d<10;d++) C.push([k,d*u]); } });
+        const fix=[...C.filter(a=>a[1]===gap).map(a=>[a]),...C.flatMap((a,x)=>C.slice(x+1).filter(b=>b[0]!==a[0]&&a[1]+b[1]===gap).map(b=>[a,b]))];
+        if(fix.length===1) for(const [k,d] of fix[0]){ const i=out.items[k]; i.amount+=d; if(!i.check.includes('amount')) i.check.push('amount'); } }
     }
-    out.items.forEach(i=>delete i.alt); delete out.subAlt; delete out.totAlt;
+    out.items.forEach(i=>{ delete i.alt; delete i.n; }); delete out.subAlt; delete out.totAlt;
     return out;
   },
   // 長いレシートの2枚目を足す。重なって写った商品は1回だけにする
