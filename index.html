@@ -8,12 +8,12 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="kurasist-192.png">
 <link rel="apple-touch-icon" href="kurasist-192.png">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 <header>
   <h1>KURASIST</h1>
-  <div class="views"><button id="toMemo">お買い物メモ</button><button id="toCompare">くらべる</button><button id="toBook">家計簿</button><button id="toPrice">底値</button></div>
+  <div class="views"><button id="toMemo">お買い物メモ</button><button id="toCompare">くらべる</button><button id="toBook">家計簿</button></div>
   <nav id="cats" aria-label="比べるもの"></nav>
 </header>
 <main id="compareView">
@@ -39,6 +39,7 @@
   <div id="budgetBox" hidden></div>
   <div class="shots"><label class="line">レシートを撮る<input id="rcCam" type="file" accept="image/*" capture="environment"></label><label class="line">写真から選ぶ<input id="rcLib" type="file" accept="image/*" multiple></label></div>
   <button id="rcHand" class="line wide">手で入力する</button>
+  <button id="toPrice" class="line wide">商品ごとの値段を見る</button>
   <button id="rcResume" class="line wide" hidden>途中のレシートを続ける</button>
   <p id="bookMsg" role="status"></p>
   <section id="stats" hidden><h2>何に使ったか</h2>
@@ -51,10 +52,11 @@
   <section class="data"><h2>データの控え</h2>
     <p id="backupInfo"></p>
     <div class="under"><button id="backup" class="line">控えを保存</button><label class="line">控えから戻す<input id="restore" type="file" accept=".json,application/json"></label></div>
-    <p>家計簿・お買い物メモ・底値のまとめ方と容量は、このスマホの中だけにあるよ。控えにレシートの写真は入らない。</p>
+    <p>家計簿・お買い物メモ・商品の値段の設定は、このスマホの中だけにあるよ。控えにレシートの写真は入らない。</p>
   </section>
 </main>
 <main id="priceView" hidden>
+  <div class="sheetHead"><h2>商品ごとの値段</h2><button id="priceBack" class="plain">家計簿にもどる</button></div>
   <p class="basis">値段は<strong>税込・値引き後の1個あたり</strong></p>
   <div class="in search"><input id="prFind" type="search" maxlength="100" autocomplete="off" enterkeyhint="search" placeholder="商品を探す" aria-label="商品を探す"></div>
   <p id="prMsg" role="status"></p>
@@ -100,7 +102,7 @@
   <p id="mgMsg" role="alert"></p>
   <div class="in search"><input id="mgFind" type="search" maxlength="100" autocomplete="off" placeholder="商品を探す" aria-label="まとめる商品を探す"></div>
   <div id="mgList"></div>
-  <div class="stick"><button id="mgSave" class="main">まとめる</button></div>
+  <div class="stick"><button id="mgSave" class="main">まとめる</button><button id="mgNone" class="plain wide">値段を出さない</button></div>
 </dialog>
 <dialog id="szSheet" aria-labelledby="szTitle">
   <div class="sheetHead"><h2 id="szTitle"></h2><button id="szClose" class="plain">やめる</button></div>
@@ -128,17 +130,18 @@
   <button id="rcSave" class="main">家計簿に入れる</button>
   <button id="rcDelete" class="plain wide" hidden>このレシートを消す</button>
 </dialog>
-<script src="calc.js?v=14"></script>
-<script src="ocr.js?v=14"></script>
-<script src="app.js?v=14"></script>
-<script src="scan.js?v=14"></script>
-<script src="receipt.js?v=14"></script>
-<script src="store.js?v=14"></script>
-<script src="cats.js?v=14"></script>
-<script src="prices.js?v=14"></script>
-<script src="stats.js?v=14"></script>
-<script src="book.js?v=14"></script>
-<script src="pview.js?v=14"></script>
-<script src="memo.js?v=14"></script>
+<script src="calc.js?v=15"></script>
+<script src="ocr.js?v=15"></script>
+<script src="app.js?v=15"></script>
+<script src="scan.js?v=15"></script>
+<script src="receipt.js?v=15"></script>
+<script src="store.js?v=15"></script>
+<script src="cats.js?v=15"></script>
+<script src="prices.js?v=15"></script>
+<script src="stats.js?v=15"></script>
+<script src="book.js?v=15"></script>
+<script src="pview.js?v=15"></script>
+<script src="mprice.js?v=15"></script>
+<script src="memo.js?v=15"></script>
 </body>
 </html>

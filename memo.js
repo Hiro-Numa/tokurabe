@@ -26,7 +26,7 @@ function add(text){ put(memo.place,text); remember(memo.place,text); keep(); dra
 function drawView(){
   const v=memo.view;
   $('compareView').hidden=$('result').hidden=$('cats').hidden=v!=='compare'; $('memoView').hidden=v!=='memo'; $('bookView').hidden=v!=='book'; $('priceView').hidden=v!=='price';
-  for(const [id,k] of [['toCompare','compare'],['toMemo','memo'],['toBook','book'],['toPrice','price']]) $(id).setAttribute('aria-pressed',v===k);
+  for(const [id,k] of [['toCompare','compare'],['toMemo','memo'],['toBook','book']]) $(id).setAttribute('aria-pressed',v===k||k==='book'&&v==='price');
 }
 function drawPlaces(){
   $('place').replaceChildren(...Object.entries(PLACES).map(([k,n])=>{
@@ -47,9 +47,8 @@ function drawHist(){
     b.setAttribute('aria-label',x.t+(tidy?'を候補から消す':'を足す')); return b;
   }));
 }
-function drawMemo(){
+function drawRows(){
   const p=memo.place, l=listOf(p), rows=[...l.filter(x=>!x.done),...l.filter(x=>x.done)];
-  drawPlaces(); drawHist();
   $('memoList').replaceChildren(...rows.map(x=>{
     const box=el('input',{type:'checkbox',checked:x.done,onchange(){ x.done=this.checked; keep(); drawMemo(); }});
     const li=el('li',{className:x.done?'done':''},el('label',{},box,el('span',{textContent:x.t})));
@@ -58,8 +57,13 @@ function drawMemo(){
         new Option('今度買う','',true,true),...Object.entries(PLACES).filter(([k])=>k!=='want').map(([k,n])=>new Option(n+'に移す',k)));
       s.options[0].disabled=true; s.setAttribute('aria-label',x.t+'を移す'); li.append(s);
     }
+    const price=!x.done&&Mprice.line(x.t); if(price) li.append(price);
     return li;
   }));
+}
+function drawMemo(){
+  const p=memo.place, l=listOf(p), rows=l;
+  drawPlaces(); drawHist(); drawRows();
   $('moved').textContent='';
   $('memoEmpty').hidden=rows.length>0;
   $('memoEmpty').textContent=p==='want'?'急がないけど、いつか買いたい物を書いておこう。':'買う物を書いて「追加」を押してね。';
@@ -69,9 +73,10 @@ function drawMemo(){
 const lineText=p=>`【${PLACES[p]}】\n`+left(p).map(x=>'・'+x.t).join('\n');
 
 $('toCompare').onclick=()=>{ memo.view='compare'; keep(); drawView(); };
-$('toMemo').onclick=()=>{ memo.view='memo'; keep(); drawView(); drawMemo(); };
+$('toMemo').onclick=()=>{ memo.view='memo'; keep(); drawView(); drawMemo(); Mprice.load(); };
 $('toBook').onclick=()=>{ memo.view='book'; keep(); drawView(); Book.draw(); };
-$('toPrice').onclick=()=>{ memo.view='price'; keep(); drawView(); Pview.draw(); };
+$('toPrice').onclick=()=>{ memo.view='price'; keep(); drawView(); scrollTo(0,0); Pview.draw(); };
+$('priceBack').onclick=()=>{ $('toBook').click(); scrollTo(0,0); };
 $('place').onchange=function(){ memo.place=this.value; tidy=false; $('memoText').value=''; keep(); drawMemo(); };
 $('memoForm').onsubmit=e=>{ e.preventDefault(); const t=$('memoText').value; $('memoText').value=''; add(t); $('memoText').focus(); };
 $('memoText').oninput=()=>{ tidy=false; drawHist(); };
@@ -79,5 +84,5 @@ $('tidy').onclick=()=>{ tidy=!tidy; drawHist(); };
 $('memoClear').onclick=()=>{ memo.lists[memo.place]=left(memo.place); keep(); drawMemo(); };
 $('toLine').onclick=()=>{ location.href='https://line.me/R/share?text='+encodeURIComponent(lineText(memo.place)); };
 if(!['compare','memo','book','price'].includes(memo.view)) memo.view='compare';
-drawView(); drawMemo(); if(memo.view==='book') Book.draw(); if(memo.view==='price') Pview.draw();
+Mprice.bind(drawRows); drawView(); drawMemo(); Mprice.load(); if(memo.view==='book') Book.draw(); if(memo.view==='price') Pview.draw();
 }

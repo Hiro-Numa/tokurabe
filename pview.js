@@ -1,4 +1,4 @@
-// 底値の画面
+// 商品ごとの値段の画面（家計簿の中から開く）
 const Pview=(()=>{
 const yen=n=>Math.round(n).toLocaleString('ja-JP')+'円', yenU=n=>n<100?(n<.1?'0.1円未満':(Math.round(n*10)/10).toLocaleString('ja-JP')+'円'):yen(n);
 const money=(n,kind)=>kind?yenU(n):yen(n), year=()=>new Date().getFullYear();
@@ -88,16 +88,21 @@ function detail(){
   $('prBody').replaceChildren(...out);
 }
 
-// ---- まとめる ----
-function mergeList(){
-  const p=find(), L=P.filter(x=>x!==p&&(picked.has(x.id)||hit(x,$('mgFind').value))).map(x=>({x,s:Prices.score(p,x)})).sort((a,b)=>b.s-a.s);
-  $('mgList').replaceChildren(...L.slice(0,100).map(({x,s})=>{ const c=el('input',{type:'checkbox',checked:picked.has(x.id),onchange(){ this.checked?picked.add(x.id):picked.delete(x.id); count(); }});
-    return el('label',{className:'mg'},c,el('span',{},el('b',{textContent:x.name}),el('small',{textContent:(s?'似た名前　':'')+`${day(x.recs[0].r.date)} ${shop(x.recs[0])}`}))); }),...(L.length>100?[el('p',{className:'hintText',textContent:'ほかにもあるよ。名前で探してね。'})]:[]),...(L.length?[]:[el('p',{className:'hintText',textContent:'まとめられる商品がないよ。'})]));
+// ---- 商品を選ぶ（まとめる時と、お買い物メモの両方で使う） ----
+let ask=null;
+function pickList(){
+  const L=ask.pool.filter(x=>picked.has(x.id)||hit(x,$('mgFind').value)).map(x=>({x,s:ask.score(x),on:ask.picked.includes(x.id)})).sort((a,b)=>b.on-a.on||b.s-a.s);
+  $('mgList').replaceChildren(...L.slice(0,100).map(({x,s})=>{ const c=el('input',{type:'checkbox',checked:picked.has(x.id),onchange(){ this.checked?picked.add(x.id):picked.delete(x.id); count(); }}), v=Prices.stats(x).last;
+    return el('label',{className:'mg'},c,el('span',{},el('b',{textContent:x.name}),el('small',{textContent:(s?'似た名前　':'')+`${day(x.recs[0].r.date)} ${shop(x.recs[0])}${v?'　'+yen(v.v):''}`}))); }),...(L.length>100?[el('p',{className:'hintText',textContent:'ほかにもあるよ。名前で探してね。'})]:[]),...(L.length?[]:[el('p',{className:'hintText',textContent:'商品が見つからないよ。'})]));
 }
-const count=()=>{ $('mgSave').disabled=!picked.size; $('mgSave').textContent=picked.size?`選んだ${picked.size}つをまとめる`:'まとめる商品を選んでね'; };
-function mergeOpen(p){ picked=new Set(); $('mgFind').value=''; $('mgMsg').textContent=''; $('mgText').textContent=`「${p.name}」と同じ商品を選んでね。あとから外せるよ。`; mergeList(); count(); $('mgSheet').showModal(); $('mgSheet').scrollTop=0; }
-$('mgFind').oninput=mergeList; $('mgClose').onclick=()=>$('mgSheet').close();
-$('mgSave').onclick=()=>{ const p=find(), L=P.filter(x=>picked.has(x.id)); if(!L.length) return; if(!Prices.join([...p.keys,...L.flatMap(x=>x.keys)],p.name)){ $('mgMsg').textContent=FAIL; return; } $('mgSheet').close(); done(true,`${L.length}つをまとめたよ。`); $('prSheet').scrollTop=0; };
+const count=()=>{ $('mgSave').disabled=!picked.size; $('mgSave').textContent=ask.button(picked.size); };
+function pick(o){ ask=o; picked=new Set(o.picked); $('mgFind').value=''; $('mgMsg').textContent=''; $('mgTitle').textContent=o.title; $('mgText').textContent=o.text; $('mgNone').hidden=!o.none; pickList(); count(); $('mgSheet').showModal(); $('mgSheet').scrollTop=0; }
+const mergeOpen=p=>pick({title:'同じ商品をまとめる',text:`「${p.name}」と同じ商品を選んでね。あとから外せるよ。`,pool:P.filter(x=>x!==p),picked:[],score:x=>Prices.score(p,x),button:n=>n?`選んだ${n}つをまとめる`:'まとめる商品を選んでね',
+  save(L){ if(!Prices.join([...p.keys,...L.flatMap(x=>x.keys)],p.name)) return false; done(true,`${L.length}つをまとめたよ。`); $('prSheet').scrollTop=0; return true; }});
+$('mgFind').oninput=pickList; $('mgClose').onclick=()=>$('mgSheet').close();
+$('mgSave').onclick=()=>{ const L=ask.pool.filter(x=>picked.has(x.id)); if(!L.length) return; if(ask.save(L)) $('mgSheet').close(); else $('mgMsg').textContent=FAIL; };
+// none は、やめた時 false、保存できなかった時 null
+$('mgNone').onclick=()=>{ const r=ask.none(); if(r) $('mgSheet').close(); else if(r===null) $('mgMsg').textContent=FAIL; };
 
 // ---- 容量 ----
 $('szU').append(...Object.keys(FREE).map(u=>new Option(u,u)));
@@ -117,5 +122,5 @@ async function sizeSave(v){
 $('szSave').onclick=()=>{ const v=Store.size({n:toNum($('szN').value),u:$('szU').value,c:toNum($('szC').value)}); if(!v){ $('szMsg').textContent='量と入り数は、0より大きい数字で入れてね。'; return; } sizeSave(v); };
 $('szDel').onclick=()=>sizeSave(null); $('szClose').onclick=()=>$('szSheet').close(); $('prClose').onclick=()=>$('prSheet').close();
 $('prFind').oninput=()=>{ limit=100; list(); }; $('prSort').onchange=()=>{ limit=100; list(); };
-return {draw};
+return {draw,pick,money,day,shop};
 })();

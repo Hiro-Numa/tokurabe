@@ -1,11 +1,12 @@
 // 価格履歴・底値の計算と、まとめ方・容量の保存（画面には触らない）
-// 値段はレシートから毎回計算する。ここに残すのは、まとめ方・呼び名・容量・「ちがう商品」の印だけ
+// 値段はレシートから毎回計算する。ここに残すのは、まとめ方・呼び名・容量・「ちがう商品」の印・メモの言葉とのつながりだけ
 const Prices=(()=>{
 const KEY='tokurabe-prices-1';
 // 同じ商品とみなすのは、空白と全角半角の違いだけ。それより大きい違いは候補として見せる
 const norm=s=>(typeof s==='string'?s:'').normalize('NFKC').toLowerCase().replace(/\s/g,'').slice(0,200);
 const okKey=k=>typeof k==='string'&&k&&norm(k)===k, pair=(a,b)=>a<b?a+'\n'+b:b+'\n'+a, newId=()=>'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-let groups=[], sizes=new Map(), no=new Set();
+const okKeys=a=>[...new Set((Array.isArray(a)?a:[]).filter(okKey))];
+let groups=[], sizes=new Map(), no=new Set(), links=new Map();
 // 決まった形にそろえる。1つの名前が入るまとまりは1つだけ
 function clean(d){
   const seen=new Set(), ids=new Set(), G=[];
@@ -15,10 +16,11 @@ function clean(d){
     const id=typeof g.id==='string'&&/^[\w-]{1,30}$/.test(g.id)&&!ids.has(g.id)?g.id:newId(); ids.add(id); G.push({id,name,keys});
   }
   return {groups:G, sizes:(Array.isArray(d?.sizes)?d.sizes:[]).filter(x=>Array.isArray(x)&&okKey(x[0])&&Store.size(x[1])).map(x=>[x[0],Store.size(x[1])]),
-    no:(Array.isArray(d?.no)?d.no:[]).filter(p=>typeof p==='string'&&p.split('\n').length===2&&p.split('\n').every(okKey)).slice(-5000)};
+    no:(Array.isArray(d?.no)?d.no:[]).filter(p=>typeof p==='string'&&p.split('\n').length===2&&p.split('\n').every(okKey)).slice(-5000),
+    links:(Array.isArray(d?.links)?d.links:[]).filter(x=>Array.isArray(x)&&okKey(x[0])).map(x=>[x[0],{keys:okKeys(x[1]?.keys),skip:okKeys(x[1]?.skip)}]).filter(x=>x[1].keys.length||x[1].skip.length).slice(-2000)};
 }
-const data=()=>({groups,sizes:[...sizes],no:[...no]});
-const load=d=>{ const c=clean(d); groups=c.groups; sizes=new Map(c.sizes); no=new Set(c.no); };
+const data=()=>({groups,sizes:[...sizes],no:[...no],links:[...links]});
+const load=d=>{ const c=clean(d); groups=c.groups; sizes=new Map(c.sizes); no=new Set(c.no); links=new Map(c.links); };
 try{ load(JSON.parse(localStorage.getItem(KEY))); }catch{}
 // 変えて保存する。保存できなかった時は元に戻して false
 function change(fn){ const old=JSON.stringify(data()); try{ fn(); load(data()); localStorage.setItem(KEY,JSON.stringify(data())); return true; }catch{ load(JSON.parse(old)); return false; } }
@@ -84,9 +86,12 @@ const join=(keys,name)=>change(()=>{
   groups=groups.filter(g=>!hit.includes(g)); groups.push({id:hit[0]?.id||newId(),name:name||hit.find(g=>g.name)?.name||'',keys:all});
   for(const a of all) for(const b of all) if(a<b) no.delete(pair(a,b));
 });
+// まとめから外した名前は、メモの言葉からも外す（残る名前につながっている時だけ）
+const unlink=(stay,out)=>{ for(const l of links.values()) if(l.keys.some(k=>stay.includes(k))) l.keys=l.keys.filter(k=>!out.includes(k)); };
+const link=(w,keys,skip)=>change(()=>{ links.delete(w); links.set(w,{keys,skip}); });
 // まとめから外す。外した物は、また候補に出さない
-const part=key=>change(()=>{ const g=groupOf(key); if(!g) return; const rest=g.keys.filter(k=>k!==key); rest.forEach(k=>no.add(pair(k,key))); g.keys=rest; });
-const breakUp=id=>change(()=>{ const g=groups.find(x=>x.id===id); if(!g) return; for(const a of g.keys) for(const b of g.keys) if(a<b) no.add(pair(a,b)); groups=groups.filter(x=>x!==g); });
+const part=key=>change(()=>{ const g=groupOf(key); if(!g) return; const rest=g.keys.filter(k=>k!==key); rest.forEach(k=>no.add(pair(k,key))); g.keys=rest; unlink(rest,[key]); });
+const breakUp=id=>change(()=>{ const g=groups.find(x=>x.id===id); if(!g) return; for(const a of g.keys) for(const b of g.keys) if(a<b) no.add(pair(a,b)); groups=groups.filter(x=>x!==g); unlink([g.keys[0]],g.keys.slice(1)); });
 const differ=(a,b)=>change(()=>a.forEach(x=>b.forEach(y=>{ if(x!==y) no.add(pair(x,y)); })));
 const rename=(keys,name)=>change(()=>{ const g=groupOf(keys[0]); if(g) g.name=name; else groups.push({id:newId(),name,keys:[...keys]}); });
 const setSize=(keys,size)=>change(()=>keys.forEach(k=>{ size?sizes.set(k,size):sizes.delete(k); }));
@@ -99,7 +104,8 @@ const merge=d=>change(()=>{
     if(to) to.keys.push(...keys); else if(keys.length>1||keys.length&&g.name) groups.push({id:groups.some(x=>x.id===g.id)?newId():g.id,name:g.name,keys});
   }
   for(const [k,s] of c.sizes) if(!sizes.has(k)) sizes.set(k,s);
+  for(const [w,l] of c.links) if(!links.has(w)) links.set(w,l);
   for(const p of c.no){ const [a,b]=p.split('\n'), g=groupOf(a); if(!g||g!==groupOf(b)) no.add(p); }
 });
-return {norm,data,products,stats,kinds,labelOf,near,score,hints,join,part,breakUp,differ,rename,setSize,merge,sizeOf:k=>sizes.get(k)||null,isGroup:p=>p.id.startsWith('g:')};
+return {norm,data,products,stats,kinds,labelOf,near,score,hints,join,part,breakUp,differ,rename,setSize,merge,link,linkOf:w=>links.get(w)||null,sizeOf:k=>sizes.get(k)||null,isGroup:p=>p.id.startsWith('g:')};
 })();

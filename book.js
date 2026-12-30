@@ -152,7 +152,7 @@ async function restore(text){
   if(d?.app!=='TOKURABE'||!Array.isArray(d.receipts)) return 'KURASISTの控えではないみたい。';
   if(d.version>1) return '新しい版の控えだよ。アプリを新しくしてから戻してね。';
   const good=d.receipts.map(r=>Store.clean(r)).filter(Boolean), now=new Map((await Store.all()).map(r=>[r.id,r])), add=good.filter(r=>!now.has(r.id)||now.get(r.id).updatedAt<r.updatedAt);
-  if(!confirm(`控えから、レシート${add.length}件とお買い物メモ・分類・底値のまとめ方と容量を足す？ 今あるデータは消えないよ。`)) return '戻すのをやめたよ。';
+  if(!confirm(`控えから、レシート${add.length}件とお買い物メモ・分類・商品の値段の設定を足す？ 今あるデータは消えないよ。`)) return '戻すのをやめたよ。';
   await Store.putMany(add);
   Cats.merge(d.cats); const priceOk=Prices.merge(d.prices);
   // メモは、今ない物だけ足す
@@ -160,7 +160,7 @@ async function restore(text){
   for(const p of ['food','drug','hyaku','want']) for(const [k,make] of [['lists',x=>({t:x.t.slice(0,100),done:!!x.done})],['hist',x=>({t:x.t.slice(0,100),n:+x.n||1,at:+x.at||0})]]){
     const src=d.memo?.[k]?.[p]; if(!Array.isArray(src)) continue; const to=memo[k][p] ||= []; for(const x of src) if(typeof x?.t==='string'&&x.t&&!to.some(y=>y.t===x.t)) to.push(make(x)); }
   localStorage.setItem(MEMO,JSON.stringify(memo));
-  const bad=d.receipts.length-good.length; return {ok:`レシート${add.length}件を戻したよ。`+(bad?`${bad}件は形がおかしくて戻せなかった。`:'')+(priceOk?'':'底値のまとめ方と容量は戻せなかった。スマホの空き容量を見てね。')};
+  const bad=d.receipts.length-good.length; return {ok:`レシート${add.length}件を戻したよ。`+(bad?`${bad}件は形がおかしくて戻せなかった。`:'')+(priceOk?'':'商品の値段の設定は戻せなかった。スマホの空き容量を見てね。')};
 }
 $('restore').onchange=async function(){ const f=this.files[0]; this.value=''; if(!f) return; let m; try{ m=await restore(await f.text()); }catch{ m='戻せなかった。もう一度試してみて。'; }
   if(m.ok){ try{ sessionStorage.setItem('tokurabe-msg',m.ok); }catch{} location.reload(); } else draw(m); };
