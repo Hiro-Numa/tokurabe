@@ -17,9 +17,9 @@ function freeBase(units){
 const CATS = {
   free:   { name:'フリー比較', free:true, amount:'1商品の内容量', count:'パック・セット数', cu:'セット', units:Object.fromEntries(Object.entries(FREE).map(([u,v])=>[u,v[1]])), note:'単位は自由に選べるよ。gとkg、mlとL、cmとmは自動でそろえて比べる。' },
   tissue: { name:'ティッシュ', per:100, perLabel:'100組', amount:'1箱の量', count:'箱の数', cu:'箱', units:{ '組':1, '枚':0.5 }, note:'1組＝2枚で計算' },
-  toilet: { name:'トイレットペーパー', per:10, perLabel:'10m', amount:'1ロールの長さ', count:'ロール数', cu:'ロール', units:{ 'm':1 }, ply:true },
-  liquid: { name:'飲み物・液体', per:100, perLabel:'100mL', amount:'1本の量', count:'本数', cu:'本', units:{ 'mL':1, 'L':1000 } },
-  length: { name:'ラップ・ホイル', per:1, perLabel:'1m', amount:'1本の長さ', count:'本数', cu:'本', units:{ 'm':1 } },
+  toilet: { name:'トイレットペーパー', per:10, perLabel:'10m', amount:'1ロールの長さ', count:'ロール数', cu:'ロール', units:{ 'm':1 }, ply:true, mixNote:'シングルとダブルが混ざっているので、ダブルは2倍の長さとして比べているよ。' },
+  kitchen:{ name:'キッチンペーパー', per:100, perLabel:'100カット', amount:'1ロールのカット数', count:'ロール数', cu:'ロール', units:{ 'カット':1 }, ply:true, plyNames:['2枚重ね','1枚'], note:'1カットの大きさが近い物どうしで比べてね。', mixNote:'2枚重ねと1枚が混ざっているので、2枚重ねは2倍の量として比べているよ。' },
+  length: { name:'ラップ・ホイル', per:1, perLabel:'1m', amount:'1本の長さ', count:'本数', cu:'本', units:{ 'm':1 }, width:true, note:'幅も入れると、違う幅の物どうしでも比べられるよ。' },
 };
 const TAX = { incl:['税込',1], ex8:['税抜（8%）',1.08], ex10:['税抜（10%）',1.10] };
 
@@ -28,7 +28,7 @@ function toNum(v){
   return /^(\d+\.?\d*|\.\d+)$/.test(s) ? parseFloat(s) : NaN;
 }
 function blankItem(cat){
-  return { name:'', price:'', tax:'incl', amount:'', unit:Object.keys(CATS[cat].units)[0], count:'1', ply:'double' };
+  return { name:'', price:'', tax:'incl', amount:'', unit:Object.keys(CATS[cat].units)[0], count:'1', ply:'double', width:'' };
 }
 // items → 1つずつの単価と順位。シングルとダブルが混ざる時だけ、ダブルを2倍の長さにそろえる
 function compare(cat, items){
@@ -36,17 +36,20 @@ function compare(cat, items){
   const filled = items.map(it => toNum(it.price)>0 && toNum(it.amount)>0 && toNum(it.count)>0);
   const mixed = !!c.ply && new Set(items.filter((_,i)=>filled[i]).map(i=>i.ply)).size > 1;
   const used = [...new Set(items.filter((_,i)=>filled[i]).map(i=>i.unit))];
-  const base = c.free ? freeBase(used) : c;
+  // 幅が全部入っていて、違う幅が混ざる時だけ、広さ（1㎡あたり）で比べる
+  const wide = c.width ? items.filter((_,i)=>filled[i]).map(i=>toNum(i.width)>0 ? toNum(i.width) : 0) : [];
+  const area = wide.length>1 && wide.every(w=>w) && new Set(wide).size>1, noWidth = wide.some(w=>w) && wide.some(w=>!w);
+  const base = c.free ? freeBase(used) : area ? { per:1, perLabel:'1㎡' } : c;
   const conflict = c.free && used.length>1 && !base;
   const rows = items.map((it,i)=>{
     if(!filled[i]) return null;
-    const total = toNum(it.amount)*c.units[it.unit]*toNum(it.count)*(mixed && it.ply==='double' ? 2 : 1);
+    const total = toNum(it.amount)*c.units[it.unit]*toNum(it.count)*(mixed && it.ply==='double' ? 2 : 1)*(area ? toNum(it.width)/100 : 1);
     const price = toNum(it.price)*TAX[it.tax][1];
     const b = base || freeBase([it.unit]);
-    return { i, total, price, unit: price/total*b.per, perLabel: b.perLabel };
+    return { i, total, price, unit: price/total*b.per, per: b.per, perLabel: b.perLabel };
   });
   const rank = rows.filter(Boolean).sort((a,b)=>a.unit-b.unit);
-  return { rows, rank, mixed, conflict, used };
+  return { rows, rank, mixed, conflict, used, area, noWidth };
 }
 
 function parseText(cat, raw){
@@ -67,7 +70,7 @@ function parseText(cat, raw){
   else {
     const all=[...t.matchAll(new RegExp('¥'+N+'|'+N+'円','g'))].map(m=>m[1]||m[2]);
     if(all.length) out.price = all.sort((a,b)=>b-a)[0];
-    if(out.price && /税抜|税別|本体|\+税/.test(t)) out.tax = cat==='liquid' ? 'ex8' : 'ex10';
+    if(out.price && /税抜|税別|本体|\+税/.test(t)) out.tax = 'ex10';
   }
   const M=N+'(?:m(?![lLm])|メートル)';
   if(cat==='free'){
@@ -85,17 +88,18 @@ function parseText(cat, raw){
     if((m=find(M))) out.amount=m[1];
     if((m=find('(\\d+)(?:ロール|口ール|ロ一ル|巻|R(?![a-z])|個|コ)'))) out.count=m[1];
     if(/ダブル|2枚重ね/.test(t)) out.ply='double'; else if(/シングル|1枚重ね/.test(t)) out.ply='single';
+  } else if(cat==='kitchen'){
+    if((m=find('(\\d+)カット','(\\d+)枚(?!重)'))) out.amount=m[1];
+    if((m=find('(\\d+)(?:ロール|口ール|ロ一ル|巻|R(?![a-z])|個|コ)'))) out.count=m[1];
+    if(/2枚重ね|ダブル/.test(t)) out.ply='double'; else if(/1枚重ね|シングル/.test(t)) out.ply='single';
   } else if(cat==='tissue'){
     if((m=find('(\\d+)組'))){ out.amount=m[1]; out.unit='組'; }
     else if((m=find('(\\d+)枚'))){ out.amount=m[1]; out.unit='枚'; }
     if((m=find('(\\d+)(?:箱|個|コ|パック|P(?![a-z]))'))) out.count=m[1];
-  } else if(cat==='liquid'){
-    if((m=find(N+'m[lL]'))){ out.amount=m[1]; out.unit='mL'; }
-    else if((m=find(N+'(?:L|l|リットル)'))){ out.amount=m[1]; out.unit='L'; }
-    if((m=find('(?:m?[lL]|リットル)[xX](\\d+)','(\\d+)(?:本|缶|パック)'))) out.count=m[1];
   } else {
     if((m=find(M))) out.amount=m[1];
-    if((m=find('m[xX](\\d+)','(\\d+)本'))) out.count=m[1];
+    if((m=find(N+'cm'))) out.width=m[1];
+    if((m=find('m[xX](\\d+)(?![\\d.]|c?m)','(\\d+)本'))) out.count=m[1];
   }
   return out;
 }

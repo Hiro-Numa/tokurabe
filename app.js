@@ -9,6 +9,10 @@ const yen2=n=>n<0.01?'0.01円未満':n.toLocaleString('ja-JP',{maximumFractionDi
 let state={cat:'free',lists:{}};
 try{ const s=JSON.parse(localStorage.getItem(KEY));
   // 前にあった「個数」「重さ」タブの入力は、フリー比較が空なら引っこす（開いていたタブを先に）
+  // 「飲み物・液体」も同じ。フリー比較に入力がある時は、混ぜずに残しておく
+  const typed=l=>l?.some(i=>i.price||i.amount);
+  if(s?.lists?.liquid&&!typed(s.lists.free)&&typed(s.lists.liquid)){ s.lists.free=s.lists.liquid.map(i=>({...i,unit:i.unit==='L'?'L':'ml'})); delete s.lists.liquid; }
+  if(s?.cat==='liquid') s.cat='free';
   const gone=['piece','weight'].sort((a,b)=>(b===s?.cat)-(a===s?.cat));
   for(const k of gone) if(s?.lists?.[k]){
     if(!s.lists.free?.some(i=>i.price||i.amount)) s.lists.free=s.lists[k];
@@ -35,7 +39,7 @@ function fields(it,onChange,onFocus){
   const c=CATS[state.cat], g=el('div',{className:'grid'});
   const num=(key,label,after)=>{
     const id='f'+(++uid), f=el('div',{className:'f'}); f.dataset.key=key;
-    const input=el('input',{id,value:it[key],inputMode:'decimal',autocomplete:'off',oninput(){ it[key]=this.value; onChange(); },onfocus(){ onFocus?.(key); }});
+    const input=el('input',{id,value:it[key]??'',inputMode:'decimal',autocomplete:'off',oninput(){ it[key]=this.value; onChange(); },onfocus(){ onFocus?.(key); }});
     f.append(el('label',{htmlFor:id,textContent:label}),el('div',{className:'in'},input,after)); g.append(f);
   };
   const pick=(key,label,opts)=>{
@@ -47,15 +51,14 @@ function fields(it,onChange,onFocus){
   num('price','値段',el('span',{textContent:'円'}));
   wrap('税',pick('tax','税',Object.entries(TAX).map(([k,v])=>[k,v[0]])));
   num('amount',c.amount,us.length>1?pick('unit','単位',us.map(u=>[u,u])):el('span',{textContent:us[0]}));
+  if(c.width) num('width','幅（なくてもOK）',el('span',{textContent:'cm'}));
   num('count',c.count,el('span',{textContent:c.cu}));
-  if(c.ply) wrap('紙の重なり',pick('ply','紙の重なり',[['double','ダブル'],['single','シングル']]));
+  if(c.ply) wrap('紙の重なり',pick('ply','紙の重なり',[['double',c.plyNames?.[0]||'ダブル'],['single',c.plyNames?.[1]||'シングル']]));
   return g;
 }
 
 function render(){
-  $('cats').replaceChildren(...Object.entries(CATS).map(([k,c])=>{
-    const b=el('button',{textContent:c.name,onclick(){ state.cat=k; save(); render(); }}); b.setAttribute('aria-pressed',k===state.cat); return b;
-  }));
+  $('cats').replaceChildren(...Object.entries(CATS).map(([k,c])=>new Option(c.name,k,false,k===state.cat)));
   $('items').replaceChildren(...items().map((it,i)=>{
     const name=el('input',{value:it.name,placeholder:'商品名',oninput(){ it.name=this.value; update(); }}); name.setAttribute('aria-label',letter(i)+'の商品名');
     const top=el('div',{className:'top'},el('b',{textContent:letter(i)}),name,el('button',{className:'line',textContent:'写真で入力',onclick:()=>openSheet(i)}));
@@ -68,8 +71,8 @@ function render(){
 
 function update(){
   save();
-  const c=CATS[state.cat], list=items(), {rows,rank,mixed,conflict,used}=compare(state.cat,list);
-  $('note').textContent=mixed?'シングルとダブルが混ざっているので、ダブルは2倍の長さとして比べているよ。':(c.note||'');
+  const c=CATS[state.cat], list=items(), {rows,rank,mixed,conflict,used,area,noWidth}=compare(state.cat,list);
+  $('note').textContent=mixed?c.mixNote:area?'幅が違うので、広さをそろえて1㎡あたりで比べているよ。':noWidth?'幅が空の商品があるので、長さだけで比べているよ。':(c.note||'');
   const near=(a,b)=>Math.abs(a.unit-b.unit)<=b.unit*1e-9; // 計算の誤差だけ無視。丸めた値では比べない
   const same=(a,b)=>Math.abs(a.unit-b.unit)/b.unit<0.0005;
   const nm=i=>list[i].name.trim()||letter(i);
@@ -84,7 +87,7 @@ function update(){
         :[bad?'0より大きい数字を入れてね':'値段と内容量を入れると、ここに出るよ']));
       return;
     }
-    card.querySelector('.unit').replaceChildren(...(r?[c.perLabel+'あたり',el('strong',{textContent:yen(r.unit)+'円'})]:['値段と量を入れると、ここに出るよ']));
+    card.querySelector('.unit').replaceChildren(...(r?[r.perLabel+'あたり',el('strong',{textContent:yen(r.unit)+'円'})]:['値段と量を入れると、ここに出るよ']));
   });
   const out=$('result');
   if(rank.length<2){ out.textContent=rank.length?'もう1つ入れると比べられるよ':'2つの値段と量を入れてね'; return; }
@@ -101,11 +104,12 @@ function update(){
   const best=rank[0], next=rank.find(r=>!same(r,best));
   if(!next){ out.replaceChildren(el('strong',{textContent:'どれも同じ安さ'})); return; }
   const tied=rank.filter(r=>same(r,best)).map(r=>nm(r.i)).join('と');
-  const diff=(next.unit-best.unit)/c.per*best.total, pct=(1-best.unit/next.unit)*100;
+  const diff=(next.unit-best.unit)/best.per*best.total, pct=(1-best.unit/next.unit)*100;
   out.replaceChildren(el('strong',{textContent:tied+'が安い'}),
     `${nm(next.i)}より${pct<1?'1%未満':Math.round(pct)+'%'}安い。同じ量なら約${yen(diff)}円の差`);
 }
 
+$('cats').onchange=function(){ state.cat=this.value; save(); render(); };
 $('add').onclick=()=>{ if(items().length<26){ items().push(blankItem(state.cat)); save(); render(); } };
 $('clear').onclick=()=>{ if(confirm(CATS[state.cat].name+'の入力を全部消す？')){ delete state.lists[state.cat]; save(); render(); } };
 
@@ -146,9 +150,9 @@ async function read(r){
   const {nums,...got}=parseText(state.cat,text);
   Object.assign(draft,got); drawFields();
   $('nums').replaceChildren(...nums.slice(0,24).map(n=>el('button',{textContent:n,onclick(){
-    draft[target]=n; const order=['price','amount','count']; target=order[Math.min(2,order.indexOf(target)+1)]; drawFields();
+    draft[target]=n; const order=['price','amount',...(CATS[state.cat].width?['width']:[]),'count']; target=order[Math.min(order.length-1,order.indexOf(target)+1)]; drawFields();
   }})));
-  const labels={price:'値段',amount:CATS[state.cat].amount,count:CATS[state.cat].count};
+  const labels={price:'値段',amount:CATS[state.cat].amount,width:'幅',count:CATS[state.cat].count};
   const hit=Object.keys(labels).filter(k=>got[k]).map(k=>labels[k]);
   $('status').textContent=(hit.length?hit.join('・')+'を入れたよ。写真と合っているか見てね。':'自動では入れられなかった。')
     +(CATS[state.cat].free&&got.tax&&got.tax!=='incl'?'税抜の値段だから、税率（8%か10%）も見てね。':'')

@@ -8,15 +8,15 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="kurasist-192.png">
 <link rel="apple-touch-icon" href="kurasist-192.png">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
 <header>
   <h1>KURASIST</h1>
   <div class="views"><button id="toMemo">お買い物メモ</button><button id="toCompare">くらべる</button><button id="toBook">家計簿</button></div>
-  <nav id="cats" aria-label="比べるもの"></nav>
 </header>
 <main id="compareView">
+  <div class="f place"><label for="cats">何をくらべる？</label><select id="cats"></select></div>
   <p id="note"></p>
   <div id="items"></div>
   <div class="under"><button id="add" class="line">＋ 商品を足す</button><button id="clear" class="plain">全部消す</button></div>
@@ -135,18 +135,18 @@
   <button id="rcSave" class="main">家計簿に入れる</button>
   <button id="rcDelete" class="plain wide" hidden>このレシートを消す</button>
 </dialog>
-<script src="calc.js?v=16"></script>
-<script src="ocr.js?v=16"></script>
-<script src="app.js?v=16"></script>
-<script src="scan.js?v=16"></script>
-<script src="receipt.js?v=16"></script>
-<script src="store.js?v=16"></script>
-<script src="cats.js?v=16"></script>
-<script src="prices.js?v=16"></script>
-<script src="stats.js?v=16"></script>
-<script src="book.js?v=16"></script>
-<script src="pview.js?v=16"></script>
-<script src="mprice.js?v=16"></script>
-<script src="memo.js?v=16"></script>
+<script src="calc.js?v=17"></script>
+<script src="ocr.js?v=17"></script>
+<script src="app.js?v=17"></script>
+<script src="scan.js?v=17"></script>
+<script src="receipt.js?v=17"></script>
+<script src="store.js?v=17"></script>
+<script src="cats.js?v=17"></script>
+<script src="prices.js?v=17"></script>
+<script src="stats.js?v=17"></script>
+<script src="book.js?v=17"></script>
+<script src="pview.js?v=17"></script>
+<script src="mprice.js?v=17"></script>
+<script src="memo.js?v=17"></script>
 </body>
 </html>

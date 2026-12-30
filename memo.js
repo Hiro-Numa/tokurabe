@@ -25,7 +25,7 @@ function add(text){ put(memo.place,text); remember(memo.place,text); keep(); dra
 
 function drawView(){
   const v=memo.view;
-  $('compareView').hidden=$('result').hidden=$('cats').hidden=v!=='compare'; $('memoView').hidden=v!=='memo'; $('bookView').hidden=v!=='book'; $('priceView').hidden=v!=='price';
+  $('compareView').hidden=$('result').hidden=v!=='compare'; $('memoView').hidden=v!=='memo'; $('bookView').hidden=v!=='book'; $('priceView').hidden=v!=='price';
   for(const [id,k] of [['toCompare','compare'],['toMemo','memo'],['toBook','book']]) $(id).setAttribute('aria-pressed',v===k||k==='book'&&v==='price');
 }
 function drawPlaces(){
