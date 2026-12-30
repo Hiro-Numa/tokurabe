@@ -139,15 +139,16 @@ $('rcSave').onclick=async()=>{
 $('rcDelete').onclick=async()=>{ if(!confirm('このレシートを消す？ 元には戻せないよ。')) return; try{ await Store.del(cur.id); dirty=false; $('bookMsg').textContent='レシートを消したよ。'; $('rcSheet').close(); }catch{ $('rcStatus').textContent='消せなかった。もう一度試してみて。'; $('rcSheet').scrollTop=0; } };
 
 // ---- 控え ----
+// 控えの中の印（app:'TOKURABE'）と保存場所の名前は、前のデータを読めるように昔の名前のまま
 const MEMO='tokurabe-memo-1';
 async function backupText(){ let memo=null; try{ memo=JSON.parse(localStorage.getItem(MEMO)); }catch{} return JSON.stringify({app:'TOKURABE',version:1,savedAt:new Date().toISOString(),receipts:await Store.all(),memo,cats:Cats.data()}); }
 $('backup').onclick=async()=>{
-  try{ const url=URL.createObjectURL(new Blob([await backupText()],{type:'application/json'})), a=el('a',{href:url,download:`tokurabe-${today()}.json`}); document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000); pref.backupAt=Date.now(); savePref(); draw('控えを保存したよ。「ダウンロード」の中を見てね。'); }
+  try{ const url=URL.createObjectURL(new Blob([await backupText()],{type:'application/json'})), a=el('a',{href:url,download:`kurasist-${today()}.json`}); document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000); pref.backupAt=Date.now(); savePref(); draw('控えを保存したよ。「ダウンロード」の中を見てね。'); }
   catch{ $('bookMsg').textContent='控えを作れなかった。'; }
 };
 async function restore(text){
   let d; try{ d=JSON.parse(text); }catch{ return 'このファイルは読めなかった。'; }
-  if(d?.app!=='TOKURABE'||!Array.isArray(d.receipts)) return 'TOKURABEの控えではないみたい。';
+  if(d?.app!=='TOKURABE'||!Array.isArray(d.receipts)) return 'KURASISTの控えではないみたい。';
   if(d.version>1) return '新しい版の控えだよ。アプリを新しくしてから戻してね。';
   const good=d.receipts.map(r=>Store.clean(r)).filter(Boolean), now=new Map((await Store.all()).map(r=>[r.id,r])), add=good.filter(r=>!now.has(r.id)||now.get(r.id).updatedAt<r.updatedAt);
   if(!confirm(`控えから、レシート${add.length}件とお買い物メモ・分類を足す？ 今あるデータは消えないよ。`)) return '戻すのをやめたよ。';
