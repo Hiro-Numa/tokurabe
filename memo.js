@@ -1,0 +1,80 @@
+// お買い物メモ。比較とは別に、この端末の中だけに残す
+{
+const MKEY='tokurabe-memo-1';
+const PLACES={ food:'食品', drug:'ドラッグストア', hyaku:'100均', want:'ほしい物' };
+let memo={view:'compare',place:'food',lists:{},hist:{}};
+try{ const m=JSON.parse(localStorage.getItem(MKEY)); if(m && PLACES[m.place]) memo={...memo,...m}; }catch{}
+const keep=()=>{ try{ localStorage.setItem(MKEY,JSON.stringify(memo)); $('memoError').hidden=true; }catch{ $('memoError').hidden=false; } };
+const listOf=p=>memo.lists[p] ||= [], left=p=>listOf(p).filter(x=>!x.done);
+let tidy=false;
+
+function put(p,text){
+  const t=text.trim().replace(/\s+/g,' '); if(!t) return;
+  const old=listOf(p).find(x=>x.t===t);
+  if(old) old.done=false; else listOf(p).push({t,done:false});
+}
+// よく買う物の候補。新しく書いた物・何度も書いた物を前に出す
+function remember(p,text){
+  const t=text.trim().replace(/\s+/g,' '); if(!t || p==='want') return;
+  const h=memo.hist[p] ||= [], old=h.find(x=>x.t===t);
+  if(old){ old.n++; old.at=Date.now(); } else h.push({t,n:1,at:Date.now()});
+  h.sort((a,b)=>b.n-a.n||b.at-a.at);
+  if(h.length>60) h.splice(h.indexOf(h.reduce((a,b)=>a.at<b.at?a:b)),1);
+}
+function add(text){ put(memo.place,text); remember(memo.place,text); keep(); drawMemo(); }
+
+function drawView(){
+  const on=memo.view==='memo';
+  $('compareView').hidden=$('result').hidden=$('cats').hidden=on; $('memoView').hidden=!on;
+  $('toCompare').setAttribute('aria-pressed',!on); $('toMemo').setAttribute('aria-pressed',on);
+}
+function drawPlaces(){
+  $('place').replaceChildren(...Object.entries(PLACES).map(([k,n])=>{
+    const c=k==='want'?0:left(k).length; return new Option(n+(c?`（${c}）`:''),k,false,k===memo.place);
+  }));
+}
+function drawHist(){
+  const p=memo.place, typed=$('memoText').value.trim(), have=new Set(left(p).map(x=>x.t));
+  const h=(memo.hist[p]||[]).filter(x=>tidy||(!have.has(x.t)&&x.t.includes(typed))).slice(0,tidy?60:10);
+  if(!h.length) tidy=false;
+  $('histBox').hidden=!h.length;
+  $('tidy').textContent=tidy?'整理を終わる':'候補を整理';
+  $('hist').replaceChildren(...h.map(x=>{
+    const b=el('button',{type:'button',textContent:(tidy?'× ':'＋ ')+x.t,onclick(){
+      if(tidy){ memo.hist[p]=memo.hist[p].filter(y=>y!==x); keep(); drawHist(); }
+      else { $('memoText').value=''; add(x.t); }
+    }});
+    b.setAttribute('aria-label',x.t+(tidy?'を候補から消す':'を足す')); return b;
+  }));
+}
+function drawMemo(){
+  const p=memo.place, l=listOf(p), rows=[...l.filter(x=>!x.done),...l.filter(x=>x.done)];
+  drawPlaces(); drawHist();
+  $('memoList').replaceChildren(...rows.map(x=>{
+    const box=el('input',{type:'checkbox',checked:x.done,onchange(){ x.done=this.checked; keep(); drawMemo(); }});
+    const li=el('li',{className:x.done?'done':''},el('label',{},box,el('span',{textContent:x.t})));
+    if(p==='want' && !x.done){
+      const s=el('select',{onchange(){ l.splice(l.indexOf(x),1); put(this.value,x.t); keep(); drawMemo(); $('moved').textContent=`「${x.t}」を${PLACES[this.value]}に移したよ`; }},
+        new Option('今度買う','',true,true),...Object.entries(PLACES).filter(([k])=>k!=='want').map(([k,n])=>new Option(n+'に移す',k)));
+      s.options[0].disabled=true; s.setAttribute('aria-label',x.t+'を移す'); li.append(s);
+    }
+    return li;
+  }));
+  $('moved').textContent='';
+  $('memoEmpty').hidden=rows.length>0;
+  $('memoEmpty').textContent=p==='want'?'急がないけど、いつか買いたい物を書いておこう。':'買う物を書いて「追加」を押してね。';
+  $('toLine').disabled=!left(p).length;
+  $('memoClear').hidden=!l.some(x=>x.done);
+}
+const lineText=p=>`【${PLACES[p]}】\n`+left(p).map(x=>'・'+x.t).join('\n');
+
+$('toCompare').onclick=()=>{ memo.view='compare'; keep(); drawView(); };
+$('toMemo').onclick=()=>{ memo.view='memo'; keep(); drawView(); drawMemo(); };
+$('place').onchange=function(){ memo.place=this.value; tidy=false; $('memoText').value=''; keep(); drawMemo(); };
+$('memoForm').onsubmit=e=>{ e.preventDefault(); const t=$('memoText').value; $('memoText').value=''; add(t); $('memoText').focus(); };
+$('memoText').oninput=()=>{ tidy=false; drawHist(); };
+$('tidy').onclick=()=>{ tidy=!tidy; drawHist(); };
+$('memoClear').onclick=()=>{ memo.lists[memo.place]=left(memo.place); keep(); drawMemo(); };
+$('toLine').onclick=()=>{ location.href='https://line.me/R/share?text='+encodeURIComponent(lineText(memo.place)); };
+drawView(); drawMemo();
+}

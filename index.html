@@ -14,12 +14,23 @@
 <header>
   <h1>TOKURABE</h1>
   <p class="tag">比べて、かしこく、お買い物。</p>
+  <div class="views"><button id="toCompare">くらべる</button><button id="toMemo">お買い物メモ</button></div>
   <nav id="cats" aria-label="比べるもの"></nav>
 </header>
-<main>
+<main id="compareView">
   <p id="note"></p>
   <div id="items"></div>
   <div class="under"><button id="add" class="line">＋ 商品を足す</button><button id="clear" class="plain">全部消す</button></div>
+</main>
+<main id="memoView" hidden>
+  <div class="f place"><label for="place">どのメモ？</label><select id="place"></select></div>
+  <form id="memoForm"><div class="in"><input id="memoText" type="text" maxlength="100" enterkeyhint="done" autocomplete="off" placeholder="例：牛乳 2本" aria-label="買う物"></div><button class="line">追加</button></form>
+  <div id="histBox" hidden><div id="hist"></div><button id="tidy" class="plain">候補を整理</button></div>
+  <p id="memoError" role="alert" hidden>メモを保存できなかった。アプリを閉じると消えるかも。</p>
+  <p id="moved" role="status"></p>
+  <ul id="memoList"></ul>
+  <p id="memoEmpty"></p>
+  <div class="under"><button id="toLine" class="line">LINEで送る</button><button id="memoClear" class="plain">買った物を消す</button></div>
 </main>
 <footer id="result" aria-live="polite"></footer>
 
@@ -41,5 +52,6 @@
 <script src="calc.js"></script>
 <script src="ocr.js"></script>
 <script src="app.js"></script>
+<script src="memo.js"></script>
 </body>
 </html>
