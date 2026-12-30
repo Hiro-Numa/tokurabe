@@ -165,4 +165,9 @@ $('stage').onpointerup=e=>{ if(!from) return; const p=pos(e), r=rect(from,p), k=
 $('stage').onpointercancel=()=>{ from=null; $('box').hidden=true; };
 
 render();
-if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator){
+  // 新しい版がそろったら開き直す。入力の画面を開いている間はそのままにして、次に開いた時に新しくなる
+  const had=!!navigator.serviceWorker.controller; let once=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(had&&!once&&!document.querySelector('dialog[open]')){ once=true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
