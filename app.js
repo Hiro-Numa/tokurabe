@@ -8,9 +8,13 @@ const yen2=n=>n<0.01?'0.01円未満':n.toLocaleString('ja-JP',{maximumFractionDi
 
 let state={cat:'free',lists:{}};
 try{ const s=JSON.parse(localStorage.getItem(KEY));
-  // 前にあった「個数」タブの入力は、フリー比較に引っこす
-  if(s?.lists?.piece){ s.lists.free ||= s.lists.piece; delete s.lists.piece; }
-  if(s?.cat==='piece') s.cat='free';
+  // 前にあった「個数」「重さ」タブの入力は、フリー比較が空なら引っこす（開いていたタブを先に）
+  const gone=['piece','weight'].sort((a,b)=>(b===s?.cat)-(a===s?.cat));
+  for(const k of gone) if(s?.lists?.[k]){
+    if(!s.lists.free?.some(i=>i.price||i.amount)) s.lists.free=s.lists[k];
+    delete s.lists[k];
+  }
+  if(gone.includes(s?.cat)) s.cat='free';
   if(s && CATS[s.cat]) state=s; }catch{}
 const items=()=>state.lists[state.cat] ||= [blankItem(state.cat),blankItem(state.cat)];
 const save=()=>{ try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch{} };

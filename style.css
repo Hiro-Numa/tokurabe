@@ -6,7 +6,8 @@ button,input,select{font:inherit;color:inherit}
 button,label.line{cursor:pointer}
 :focus-visible{outline:3px solid #2467c9;outline-offset:2px}
 header{background:var(--tag);padding:max(12px,env(safe-area-inset-top)) 0 0}
-h1{font-size:22px;font-weight:800;margin:0 auto;max-width:640px;padding:0 16px}
+h1{font-size:22px;font-weight:800;margin:0 auto;max-width:640px;padding:0 16px;text-align:center}
+.tag{margin:0;font-size:14px;text-align:center}
 nav{display:flex;gap:4px;overflow-x:auto;padding:10px 16px 0;max-width:640px;margin:auto;scrollbar-width:none}
 nav button{flex:none;border:0;background:none;padding:10px 12px;min-height:44px;border-radius:8px 8px 0 0;font-weight:600}
 nav button[aria-pressed=true]{background:var(--bg)}

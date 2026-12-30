@@ -19,7 +19,6 @@ const CATS = {
   tissue: { name:'ティッシュ', per:100, perLabel:'100組', amount:'1箱の量', count:'箱の数', cu:'箱', units:{ '組':1, '枚':0.5 }, note:'1組＝2枚で計算' },
   toilet: { name:'トイレットペーパー', per:10, perLabel:'10m', amount:'1ロールの長さ', count:'ロール数', cu:'ロール', units:{ 'm':1 }, ply:true },
   liquid: { name:'飲み物・液体', per:100, perLabel:'100mL', amount:'1本の量', count:'本数', cu:'本', units:{ 'mL':1, 'L':1000 } },
-  weight: { name:'重さ', per:100, perLabel:'100g', amount:'1袋の重さ', count:'袋の数', cu:'袋', units:{ 'g':1, 'kg':1000 } },
   length: { name:'ラップ・ホイル', per:1, perLabel:'1m', amount:'1本の長さ', count:'本数', cu:'本', units:{ 'm':1 } },
 };
 const TAX = { incl:['税込',1], ex8:['税抜（8%）',1.08], ex10:['税抜（10%）',1.10] };
@@ -68,7 +67,7 @@ function parseText(cat, raw){
   else {
     const all=[...t.matchAll(new RegExp('¥'+N+'|'+N+'円','g'))].map(m=>m[1]||m[2]);
     if(all.length) out.price = all.sort((a,b)=>b-a)[0];
-    if(out.price && /税抜|税別|本体|\+税/.test(t)) out.tax = (cat==='liquid'||cat==='weight') ? 'ex8' : 'ex10';
+    if(out.price && /税抜|税別|本体|\+税/.test(t)) out.tax = cat==='liquid' ? 'ex8' : 'ex10';
   }
   const M=N+'(?:m(?![lLm])|メートル)';
   if(cat==='free'){
@@ -94,10 +93,6 @@ function parseText(cat, raw){
     if((m=find(N+'m[lL]'))){ out.amount=m[1]; out.unit='mL'; }
     else if((m=find(N+'(?:L|l|リットル)'))){ out.amount=m[1]; out.unit='L'; }
     if((m=find('(?:m?[lL]|リットル)[xX](\\d+)','(\\d+)(?:本|缶|パック)'))) out.count=m[1];
-  } else if(cat==='weight'){
-    if((m=find(N+'kg'))){ out.amount=m[1]; out.unit='kg'; }
-    else if((m=find(N+'g'))){ out.amount=m[1]; out.unit='g'; }
-    if((m=find('g[xX](\\d+)','(\\d+)(?:袋|パック|個|コ)'))) out.count=m[1];
   } else {
     if((m=find(M))) out.amount=m[1];
     if((m=find('m[xX](\\d+)','(\\d+)本'))) out.count=m[1];
