@@ -1,13 +1,17 @@
 // 写真の文字読み取り。全部この端末の中で動く（写真はどこにも送らない）
 let workerP=null;
 function getWorker(){
-  return workerP ||= (async()=>{
+  if(workerP) return workerP;
+  const load=(async()=>{
     await new Promise((ok,ng)=>{ const s=document.createElement('script'); s.src='vendor/tesseract.min.js'; s.onload=ok; s.onerror=()=>ng(new Error('load')); document.head.append(s); });
     const v=new URL('vendor/',location.href).href;
     const w=await Tesseract.createWorker('jpn',1,{ workerPath:v+'worker.min.js', corePath:v.slice(0,-1), langPath:v.slice(0,-1), workerBlobURL:false });
     await w.setParameters({ tessedit_pageseg_mode:'11', user_defined_dpi:'200' });
     return w;
-  })().catch(e=>{ workerP=null; throw e; });
+  })();
+  // 通信が途中で止まった時に、待たせっぱなしにしない
+  const limit=new Promise((_,ng)=>setTimeout(()=>ng(new Error('timeout')),90000));
+  return workerP=Promise.race([load,limit]).catch(e=>{ workerP=null; throw e; });
 }
 // r＝読む範囲（元の写真の座標）
 function prep(bmp,r){
