@@ -23,7 +23,7 @@ const Store={
     const id=v=>typeof v==='string'&&/^[\w-]{1,30}$/.test(v)?v:'';
     const day=str(r.date,10); if(!/^\d{4}-\d\d-\d\d$/.test(day)||Number.isNaN(Date.parse(day))) return null;
     if(num(r.total)===null||!/^[\w-]{1,60}$/.test(r.id||'')) return null;
-    return {id:r.id,date:day,time:/^\d\d:\d\d$/.test(r.time)?r.time:'',store:str(r.store),regno:/^T\d{13}$/.test(r.regno)?r.regno:'',total:r.total,tax:num(r.tax),taxMode:['ex','in'].includes(r.taxMode)?r.taxMode:'',off:num(r.off),cat:id(r.cat),
+    return {id:r.id,date:day,time:/^\d\d:\d\d$/.test(r.time)?r.time:'',store:str(r.store),regno:/^T\d{13}$/.test(r.regno)?r.regno:'',total:r.total,tax:num(r.tax),taxMode:['ex','in'].includes(r.taxMode)?r.taxMode:'',off:num(r.off),cat:id(r.cat),book:r.book==='my'?'my':'our', // 印のない前のレシートは OUR
       items:(Array.isArray(r.items)?r.items:[]).slice(0,300).map(i=>({name:str(i?.name),unit:num(i?.unit),qty:num(i?.qty),off:num(i?.off),amount:num(i?.amount),tax:['8','10'].includes(i?.tax)?i.tax:'',cat:id(i?.cat),...(this.size(i?.size)?{size:this.size(i.size)}:{})})),
       createdAt:num(r.createdAt/1e6)!==null?r.createdAt:Date.now(),updatedAt:num(r.updatedAt/1e6)!==null?r.updatedAt:0};
   },

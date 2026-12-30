@@ -5,13 +5,13 @@ const BASE=[['food','食費'],['out','外食'],['drink','飲料'],['alcohol','�
 // 色は分類ごとに固定。順位が変わっても同じ色
 const COLOR={food:'#257de0',out:'#f47230',drink:'#00b894',alcohol:'#f2a600',daily:'#ee7fac',medicine:'#008a17',beauty:'#6a4ce2',clothes:'#ec4647',pet:'#5b6475',other:'#8f98a8','':'#c9ced7'};
 const okId=v=>typeof v==='string'&&/^[\w-]{1,30}$/.test(v), okName=v=>typeof v==='string'&&v.trim()?v.trim().slice(0,20):'';
-let list=BASE.map(([id,name])=>({id,name})), learn=new Map(), budget=null;
+let list=BASE.map(([id,name])=>({id,name})), learn=new Map(), budget=null, budgetMy=null;
 const okList=a=>{ const seen=new Set(), out=[]; for(const c of Array.isArray(a)?a:[]) if(okId(c?.id)&&okName(c.name)&&!seen.has(c.id)){ seen.add(c.id); out.push({id:c.id,name:okName(c.name)}); } return out.slice(0,40); };
 const okLearn=a=>(Array.isArray(a)?a:[]).filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&x[0]&&x[0].length<=101&&okId(x[1])).map(x=>[x[0],x[1]]);
 const okBudget=n=>Number.isInteger(n)&&n>0&&n<1e8?n:null;
-try{ const d=JSON.parse(localStorage.getItem(KEY)); if(d){ const l=okList(d.list); if(l.length) list=l; learn=new Map(okLearn(d.learn)); budget=okBudget(d.budget); } }catch{}
+try{ const d=JSON.parse(localStorage.getItem(KEY)); if(d){ const l=okList(d.list); if(l.length) list=l; learn=new Map(okLearn(d.learn)); budget=okBudget(d.budget); budgetMy=okBudget(d.budgetMy); } }catch{}
 if(!list.some(c=>c.id==='other')) list.push({id:'other',name:'その他'});
-const data=()=>({list,learn:[...learn].slice(-3000),budget});
+const data=()=>({list,learn:[...learn].slice(-3000),budget,budgetMy});
 const save=()=>{ try{ localStorage.setItem(KEY,JSON.stringify(data())); return true; }catch{ return false; } };
 const has=id=>list.some(c=>c.id===id);
 // 覚える時の名前。読み取りで割れやすい濁点・空白・記号の違いは同じ物とみなす
@@ -65,11 +65,13 @@ function split(r){
 }
 return {
   get list(){ return list; }, get budget(){ return budget; }, set budget(n){ budget=okBudget(n); save(); },
+  // budget は OUR の予算。ALL は両方決めた時だけ足す
+  budgetOf:b=>b==='our'?budget:b==='my'?budgetMy:budget&&budgetMy?budget+budgetMy:null, setBudgets(o,m){ budget=okBudget(o); budgetMy=okBudget(m); return save(); },
   name:id=>list.find(c=>c.id===id)?.name||'未分類', color:id=>COLOR[id]||'#5b6475', has, key, of, ofReceipt, split, save, data,
   remember, rememberStore,
   setList(a){ const l=okList(a); if(!l.some(c=>c.id==='other')) l.push({id:'other',name:'その他'}); list=l; return save(); },
   // 控えから：今ない物だけ足す
-  merge(d){ if(!d||typeof d!=='object') return; for(const c of okList(d.list)) if(!has(c.id)&&list.length<40) list.push(c); for(const [k,c] of okLearn(d.learn)) if(!learn.has(k)) learn.set(k,c); budget??=okBudget(d.budget); save(); },
+  merge(d){ if(!d||typeof d!=='object') return; for(const c of okList(d.list)) if(!has(c.id)&&list.length<40) list.push(c); for(const [k,c] of okLearn(d.learn)) if(!learn.has(k)) learn.set(k,c); budget??=okBudget(d.budget); budgetMy??=okBudget(d.budgetMy); save(); },
 };
 })();
 

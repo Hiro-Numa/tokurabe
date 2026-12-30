@@ -4,12 +4,14 @@ const DRAFT='tokurabe-draft-1', PREF='tokurabe-book-1';
 const yenOf=v=>{ const n=toNum(v); return Number.isNaN(n)?null:Math.round(n); }, show=n=>n===null||n===undefined?'':String(n);
 const yen=n=>(n<0?'−':'')+Math.abs(n).toLocaleString('ja-JP')+'円', day=d=>{ const x=new Date(d+'T00:00'); return `${x.getMonth()+1}月${x.getDate()}日（${'日月火水木金土'[x.getDay()]}）`; };
 const today=()=>{ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
-let pref={keepShots:false,backupAt:0}; try{ pref={...pref,...JSON.parse(localStorage.getItem(PREF))}; }catch{}
+let pref={keepShots:false,backupAt:0,book:'our'}; try{ pref={...pref,...JSON.parse(localStorage.getItem(PREF))}; }catch{}
+if(!['our','my','all'].includes(pref.book)) pref.book='our';
+const NAME={our:'OUR',my:'MY'}, bookOf=r=>r.book==='my'?'my':'our';
 const savePref=()=>{ try{ localStorage.setItem(PREF,JSON.stringify(pref)); }catch{} };
 let list=[], cur=null, shots=[], editing=false, dirty=false, job=0;
 
 const blank=()=>({name:'',unit:null,qty:null,off:null,amount:null,tax:'',cat:'',check:[]});
-const fresh=()=>({id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),date:'',time:'',store:'',regno:'',items:[],tax:null,taxMode:'',off:null,total:null,cat:'',check:[],createdAt:Date.now(),updatedAt:0});
+const fresh=()=>({id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),date:'',time:'',store:'',regno:'',items:[],tax:null,taxMode:'',off:null,total:null,cat:'',book:pref.book==='my'?'my':'our',check:[],createdAt:Date.now(),updatedAt:0});
 const keepDraft=()=>{ dirty=true; if(!editing) try{ localStorage.setItem(DRAFT,JSON.stringify(cur)); }catch{} };
 const dropDraft=()=>{ try{ localStorage.removeItem(DRAFT); }catch{} };
 const draftOf=()=>{ try{ const d=JSON.parse(localStorage.getItem(DRAFT)); return d&&Array.isArray(d.items)&&typeof d.id==='string'?d:null; }catch{ return null; } };
@@ -19,11 +21,12 @@ async function draw(msg){
   if(msg!==undefined) $('bookMsg').textContent=msg;
   try{ list=(await Store.all()).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)||b.createdAt-a.createdAt); }
   catch{ $('bookMsg').textContent='家計簿を開けなかった。アプリを全部閉じて、開き直してみて。'; return; }
-  const rs=Stats.draw(list), box=el('section',{className:'monthBox'},el('h2',{textContent:`レシート（${rs.length}枚）`}));
+  for(const b of $('books').children) b.setAttribute('aria-pressed',b.value===pref.book);
+  const mine=pref.book==='all'?list:list.filter(r=>bookOf(r)===pref.book), rs=Stats.draw(mine,pref.book), box=el('section',{className:'monthBox'},el('h2',{textContent:`レシート（${rs.length}枚）`}));
   box.append(...rs.map(r=>{ const names=r.items.map(i=>i.name).filter(Boolean).join('、');
-    return el('button',{className:'rc',onclick:()=>edit(r)},el('span',{},el('b',{textContent:r.store||'店名なし'}),el('small',{textContent:day(r.date)+(names?'　'+names:'')})),el('strong',{textContent:yen(r.total)})); }));
+    return el('button',{className:'rc',onclick:()=>edit(r)},el('span',{},el('b',{textContent:r.store||'店名なし'}),el('small',{textContent:(pref.book==='all'?NAME[bookOf(r)]+'　':'')+day(r.date)+(names?'　'+names:'')})),el('strong',{textContent:yen(r.total)})); }));
   $('bookList').replaceChildren(...(rs.length?[box]:[]));
-  if(!list.length) $('bookList').replaceChildren(el('p',{className:'hintText',textContent:'まだ何も入っていないよ。レシートを撮るか、手で入力してね。'}));
+  if(!mine.length) $('bookList').replaceChildren(el('p',{className:'hintText',textContent:(pref.book==='all'?'':NAME[pref.book]+'には')+'まだ何も入っていないよ。レシートを撮るか、手で入力してね。'}));
   $('rcResume').hidden=!draftOf();
   Pview.draw();
   $('backupInfo').textContent=pref.backupAt?'最後に控えを保存した日：'+new Date(pref.backupAt).toLocaleDateString('ja-JP'):'まだ控えを保存していないよ。機種変更やデータの削除にそなえて、ときどき保存してね。';
@@ -60,6 +63,7 @@ function pick(label,obj,key,opts){
   return el('div',{className:'f'},el('label',{htmlFor:id,textContent:label}),s);
 }
 function drawForm(){
+  for(const b of $('rcBook').children){ b.setAttribute('aria-pressed',b.value===bookOf(cur)); b.onclick=()=>{ cur.book=b.value; for(const x of $('rcBook').children) x.setAttribute('aria-pressed',x===b); keepDraft(); }; }
   const picks=[], c=cur, dl=el('datalist',{id:'stores'}); dl.append(...[...new Set(list.map(r=>r.store).filter(Boolean))].slice(0,50).map(s=>new Option(s)));
   $('rcHead').replaceChildren(field('買った日',c,'date',{type:'date'}),field('時刻（なくてもOK）',c,'time',{type:'time'}),field('店の名前',c,'store',{list:'stores',after:()=>picks.forEach(p=>p.fresh())}),dl); $('rcHead').children[2].classList.add('full');
   $('rcItems').replaceChildren(...c.items.map((it,i)=>{
@@ -130,12 +134,12 @@ $('rcSave').onclick=async()=>{
   $('rcSave').disabled=true;
   try{
     const twin=(await Store.all()).find(x=>x.id!==r.id&&x.date===r.date&&x.total===r.total&&!(x.time&&r.time&&x.time!==r.time));
-    if(twin&&!confirm(`同じ日に同じ金額のレシートがもうあるよ（${twin.store||'店名なし'}・${yen(twin.total)}）。\n別の買い物として入れる？`)){ $('rcSave').disabled=false; return; }
+    if(twin&&!confirm(`同じ日に同じ金額のレシートがもうあるよ（${NAME[bookOf(twin)]}・${twin.store||'店名なし'}・${yen(twin.total)}）。\n別の買い物として入れる？`)){ $('rcSave').disabled=false; return; }
     await Store.put(r,$('rcKeep').checked?shots:null);
   }catch{ $('rcSave').disabled=false; return say('保存できなかった。スマホの空き容量を見てね。入力した内容はまだ残っているよ。'); }
   navigator.storage?.persist?.().catch(()=>{});
   for(const i of r.items) if(i.cat) Cats.remember(i.name,i.cat); if(r.cat) Cats.rememberStore(r.store,r.cat); Cats.save(); Stats.show(r.date);
-  if(!editing) dropDraft(); dirty=false; $('bookMsg').textContent=editing?'直したよ。':`${yen(r.total)} を家計簿に入れたよ。`; $('rcSheet').close();
+  if(!editing) dropDraft(); dirty=false; $('bookMsg').textContent=editing?`直したよ（${NAME[r.book]}）。`:`${yen(r.total)} を${NAME[r.book]}に入れたよ。`; $('rcSheet').close();
 };
 $('rcDelete').onclick=async()=>{ if(!confirm('このレシートを消す？ 元には戻せないよ。')) return; try{ await Store.del(cur.id); dirty=false; $('bookMsg').textContent='レシートを消したよ。'; $('rcSheet').close(); }catch{ $('rcStatus').textContent='消せなかった。もう一度試してみて。'; $('rcSheet').scrollTop=0; } };
 
@@ -165,6 +169,7 @@ async function restore(text){
 $('restore').onchange=async function(){ const f=this.files[0]; this.value=''; if(!f) return; let m; try{ m=await restore(await f.text()); }catch{ m='戻せなかった。もう一度試してみて。'; }
   if(m.ok){ try{ sessionStorage.setItem('tokurabe-msg',m.ok); }catch{} location.reload(); } else draw(m); };
 try{ const m=sessionStorage.getItem('tokurabe-msg'); if(m){ sessionStorage.removeItem('tokurabe-msg'); $('bookMsg').textContent=m; } }catch{}
+for(const b of $('books').children) b.onclick=()=>{ pref.book=b.value; savePref(); draw(''); };
 Stats.bind(draw);
 return {draw,edit};
 })();

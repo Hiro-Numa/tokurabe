@@ -1,7 +1,7 @@
 // 家計簿の集計とグラフ
 const Stats=(()=>{
 const yen=n=>(n<0?'−':'')+Math.abs(n).toLocaleString('ja-JP')+'円', now=()=>Term.iso(new Date());
-let kind='month', at=now(), tab='cat', open=null, all=[], onEdit=()=>{}, again=()=>{};
+let kind='month', at=now(), tab='cat', open=null, all=[], book='our', onEdit=()=>{}, again=()=>{};
 const inR=(r,[a,b])=>r.date>=a&&r.date<=b, total=l=>l.reduce((a,r)=>a+r.total,0);
 const svg=(t,o)=>{ const e=document.createElementNS('http://www.w3.org/2000/svg',t); for(const k in o) e.setAttribute(k,o[k]); return e; };
 const label=()=>{ const [a,b]=Term.range(kind,at), d=Term.date(a), e=Term.date(b), y=d.getFullYear()===new Date().getFullYear()?'':d.getFullYear()+'年';
@@ -15,7 +15,7 @@ function head(rs){
   const {r:p,part}=Term.before(kind,at,t), old=all.filter(r=>inR(r,p)), w={day:'前の日',week:'前の週',month:'前の月'}[kind]+(part?'の同じ所まで':''), d=sum-total(old);
   $('compareText').textContent=old.length?`${w}（${yen(total(old))}）${d===0?'と同じ':`より ${yen(Math.abs(d))} ${d>0?'多い':'少ない'}`}`:`${w}の記録はないよ`;
   // 予算は月の時だけ
-  const B=Cats.budget, box=$('budgetBox'); box.hidden=kind!=='month'||!B;
+  const B=Cats.budgetOf(book), box=$('budgetBox'); box.hidden=kind!=='month'||!B;
   if(B){ const left=B-sum, bar=el('div',{className:'meter'+(left<0?' over':'')},el('i')); bar.firstChild.style.width=Math.max(0,Math.min(100,sum/B*100))+'%';
     box.replaceChildren(el('div',{className:'meterText'},el('span',{textContent:`予算 ${yen(B)}`}),el('strong',{textContent:left<0?`${yen(-left)} オーバー`:`あと ${yen(left)}`})),bar); }
 }
@@ -54,8 +54,8 @@ function months(){
   $('monthBars').replaceChildren(...L.map(x=>{ const on=x.s.slice(0,7)===at.slice(0,7)&&kind==='month', i=el('i'); i.style.height=Math.max(0,x.v)/max*100+'%';
     const b=el('button',{onclick(){ kind='month'; at=x.s; open=null; again(''); }},el('small',{textContent:on?Math.round(x.v).toLocaleString('ja-JP'):''}),el('div',{},i),el('span',{textContent:+x.s.slice(5,7)+'月'})); b.setAttribute('aria-pressed',on); b.setAttribute('aria-label',`${+x.s.slice(0,4)}年${+x.s.slice(5,7)}月 ${yen(x.v)}`); return b; }));
 }
-function draw(list){
-  all=list; const rs=list.filter(r=>inR(r,Term.range(kind,at))); head(rs); $('stats').hidden=!list.length; $('trend').hidden=!list.length;
+function draw(list,which='our'){
+  all=list; book=which; const rs=list.filter(r=>inR(r,Term.range(kind,at))); head(rs); $('stats').hidden=!list.length; $('trend').hidden=!list.length;
   if(list.length){
     for(const b of $('tabs').children) b.setAttribute('aria-pressed',b.value===tab);
     const rows=rs.flatMap(r=>Cats.split(r).map(w=>({...w,r})));
@@ -75,14 +75,14 @@ for(const b of $('tabs').children) b.onclick=()=>{ tab=b.value; again(''); };
 let edit=[];
 function rowsOf(){ $('catRows').replaceChildren(...edit.map((c,i)=>{ const inp=el('input',{value:c.name,maxLength:20,oninput(){ c.name=this.value; }}); inp.setAttribute('aria-label',`分類${i+1}の名前`); const d=el('button',{className:'plain',textContent:'消す',disabled:c.id==='other',onclick(){ if(Cats.has(c.id)&&!confirm(`「${Cats.name(c.id)}」を消す？ 入っていた商品は、仮の分類に戻るよ。レシートは消えない。`)) return; edit.splice(i,1); rowsOf(); }}); d.setAttribute('aria-label',c.name+'を消す');
   return el('div',{className:'catRow'},swatch(c.id),el('div',{className:'in'},inp),d); })); }
-$('setOpen').onclick=()=>{ edit=Cats.list.map(c=>({...c})); $('budgetIn').value=Cats.budget??''; $('setMsg').textContent=''; rowsOf(); $('setSheet').showModal(); $('setSheet').scrollTop=0; };
+$('setOpen').onclick=()=>{ edit=Cats.list.map(c=>({...c})); $('budgetIn').value=Cats.budgetOf('our')??''; $('budgetMyIn').value=Cats.budgetOf('my')??''; $('setMsg').textContent=''; rowsOf(); $('setSheet').showModal(); $('setSheet').scrollTop=0; };
 $('catAdd').onclick=()=>{ if(edit.length>=40) return; edit.push({id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:''}); rowsOf(); $('catRows').lastChild.querySelector('input').focus(); };
 $('setClose').onclick=()=>$('setSheet').close();
 $('setSave').onclick=()=>{
-  const say=t=>{ $('setMsg').textContent=t; $('setSheet').scrollTop=0; }, v=$('budgetIn').value.trim(), n=v===''?null:Math.round(toNum(v));
-  if(v!==''&&!(n>0&&n<1e8)) return say('予算は数字で入れてね。使わないなら空でいいよ。');
+  const say=t=>{ $('setMsg').textContent=t; $('setSheet').scrollTop=0; }, [n,m]=['budgetIn','budgetMyIn'].map(i=>{ const v=$(i).value.trim(); return v===''?null:Math.round(toNum(v)); });
+  if([n,m].some(x=>x!==null&&!(x>0&&x<1e8))) return say('予算は数字で入れてね。使わないなら空でいいよ。');
   const names=edit.map(c=>c.name.trim()); if(names.some(x=>!x)) return say('名前が空の分類があるよ。'); if(new Set(names).size<names.length) return say('同じ名前の分類があるよ。');
-  if(!Cats.setList(edit)) return say('保存できなかった。スマホの空き容量を見てね。'); Cats.budget=n; $('setSheet').close(); open=null; again('分類と予算を保存したよ。');
+  if(!Cats.setList(edit)) return say('保存できなかった。スマホの空き容量を見てね。'); Cats.setBudgets(n,m); $('setSheet').close(); open=null; again('分類と予算を保存したよ。');
 };
 return {draw, bind(f){ again=f; }, show(day){ if(day>now()) return; const [a,b]=Term.range(kind,at); if(day<a||day>b){ kind='month'; at=day; open=null; } }};
 })();

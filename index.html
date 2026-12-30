@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="kurasist-192.png">
 <link rel="apple-touch-icon" href="kurasist-192.png">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 <header>
@@ -32,6 +32,7 @@
   <div class="under"><button id="toLine" class="line">LINEで送る</button><button id="memoClear" class="plain">買った物を消す</button></div>
 </main>
 <main id="bookView" hidden>
+  <div class="books" id="books" role="group" aria-label="どの家計簿を見る？"><button value="our"><b>OUR</b><small>共有</small></button><button value="my"><b>MY</b><small>個人</small></button><button value="all"><b>ALL</b><small>全体</small></button></div>
   <div class="seg" id="kinds"><button value="day">日</button><button value="week">週</button><button value="month">月</button></div>
   <div class="term"><button id="termPrev" class="plain" aria-label="前の期間">‹</button><strong id="termName"></strong><button id="termNext" class="plain" aria-label="次の期間">›</button></div>
   <p class="month"><span>支出</span><strong id="monthSum"></strong></p>
@@ -85,7 +86,9 @@
 <dialog id="setSheet" aria-labelledby="setTitle">
   <div class="sheetHead"><h2 id="setTitle">分類と予算</h2><button id="setClose" class="plain">やめる</button></div>
   <p id="setMsg" role="status"></p>
-  <div class="f"><label for="budgetIn">1か月の予算（使わないなら空でOK）</label><div class="in"><input id="budgetIn" inputmode="numeric" autocomplete="off"><span>円</span></div></div>
+  <div class="f"><label for="budgetIn">OUR（共有）の1か月の予算</label><div class="in"><input id="budgetIn" inputmode="numeric" autocomplete="off"><span>円</span></div></div>
+  <div class="f"><label for="budgetMyIn">MY（個人）の1か月の予算</label><div class="in"><input id="budgetMyIn" inputmode="numeric" autocomplete="off"><span>円</span></div></div>
+  <p class="hintText">使わないなら空でOK。両方入れると、ALLには足した予算が出るよ。</p>
   <h3>分類</h3>
   <div id="catRows"></div>
   <button id="catAdd" class="line wide">＋ 分類を足す</button>
@@ -120,6 +123,8 @@
   <p id="rcStatus" role="status"></p>
   <progress id="rcBar" max="1" value="0" hidden></progress>
   <div id="rcShots"></div>
+  <p class="booksLabel" id="rcBookL">どっちの家計簿に入れる？</p>
+  <div class="books" id="rcBook" role="group" aria-labelledby="rcBookL"><button value="our"><b>OUR</b><small>共有</small></button><button value="my"><b>MY</b><small>個人</small></button></div>
   <div class="grid" id="rcHead"></div>
   <div id="rcItems"></div>
   <button id="rcAdd" class="line wide">＋ 商品を足す</button>
@@ -130,18 +135,18 @@
   <button id="rcSave" class="main">家計簿に入れる</button>
   <button id="rcDelete" class="plain wide" hidden>このレシートを消す</button>
 </dialog>
-<script src="calc.js?v=15"></script>
-<script src="ocr.js?v=15"></script>
-<script src="app.js?v=15"></script>
-<script src="scan.js?v=15"></script>
-<script src="receipt.js?v=15"></script>
-<script src="store.js?v=15"></script>
-<script src="cats.js?v=15"></script>
-<script src="prices.js?v=15"></script>
-<script src="stats.js?v=15"></script>
-<script src="book.js?v=15"></script>
-<script src="pview.js?v=15"></script>
-<script src="mprice.js?v=15"></script>
-<script src="memo.js?v=15"></script>
+<script src="calc.js?v=16"></script>
+<script src="ocr.js?v=16"></script>
+<script src="app.js?v=16"></script>
+<script src="scan.js?v=16"></script>
+<script src="receipt.js?v=16"></script>
+<script src="store.js?v=16"></script>
+<script src="cats.js?v=16"></script>
+<script src="prices.js?v=16"></script>
+<script src="stats.js?v=16"></script>
+<script src="book.js?v=16"></script>
+<script src="pview.js?v=16"></script>
+<script src="mprice.js?v=16"></script>
+<script src="memo.js?v=16"></script>
 </body>
 </html>
