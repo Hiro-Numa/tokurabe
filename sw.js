@@ -1,5 +1,5 @@
 // 電波がなくても開けるように、使ったファイルを端末に残す
-const SHELL='shell-2', PARTS='parts-7.0.0';
+const SHELL='shell-3', PARTS='parts-7.0.0';
 const FILES=['./','index.html','style.css','calc.js','ocr.js','app.js','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(SHELL).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>/^(shell|parts)-/.test(k)&&k!==SHELL&&k!==PARTS).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

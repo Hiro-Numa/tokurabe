@@ -3,10 +3,27 @@ const el=(tag,props={},...kids)=>{ const e=Object.assign(document.createElement(
 const letter=i=>String.fromCharCode(65+i);
 const yen=n=>n.toLocaleString('ja-JP',n<100?{minimumFractionDigits:1,maximumFractionDigits:n<1?2:1}:{maximumFractionDigits:0});
 
-let state={cat:'tissue',lists:{}};
-try{ const s=JSON.parse(localStorage.getItem(KEY)); if(s && CATS[s.cat]) state=s; }catch{}
+// フリー比較用：小数2けたまで。それより小さい差も「0円」とは出さない
+const yen2=n=>n<0.01?'0.01円未満':n.toLocaleString('ja-JP',{maximumFractionDigits:2})+'円';
+
+let state={cat:'free',lists:{}};
+try{ const s=JSON.parse(localStorage.getItem(KEY));
+  // 前にあった「個数」タブの入力は、フリー比較に引っこす
+  if(s?.lists?.piece){ s.lists.free ||= s.lists.piece; delete s.lists.piece; }
+  if(s?.cat==='piece') s.cat='free';
+  if(s && CATS[s.cat]) state=s; }catch{}
 const items=()=>state.lists[state.cat] ||= [blankItem(state.cat),blankItem(state.cat)];
 const save=()=>{ try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch{} };
+
+// フリー比較：まだ何も入れていない商品は、選んだ単位に合わせておく
+function followUnit(from){
+  if(!CATS[state.cat].free) return;
+  items().forEach((it,i)=>{
+    if(i===from || it.price || it.amount) return;
+    it.unit=items()[from].unit;
+    const s=$('items').children[i]?.querySelector('[data-key=amount] select'); if(s) s.value=it.unit;
+  });
+}
 
 let uid=0;
 // 1商品分の入力欄。画面のカードと写真シートの両方で使う
@@ -18,7 +35,7 @@ function fields(it,onChange,onFocus){
     f.append(el('label',{htmlFor:id,textContent:label}),el('div',{className:'in'},input,after)); g.append(f);
   };
   const pick=(key,label,opts)=>{
-    const s=el('select',{onchange(){ it[key]=this.value; onChange(); }}); s.setAttribute('aria-label',label);
+    const s=el('select',{onchange(){ it[key]=this.value; onChange(key); }}); s.setAttribute('aria-label',label);
     for(const [v,t] of opts) s.append(new Option(t,v,false,v===it[key])); return s;
   };
   const wrap=(label,s)=>{ s.id='f'+(++uid); g.append(el('div',{className:'f'},el('label',{htmlFor:s.id,textContent:label}),s)); };
@@ -38,7 +55,7 @@ function render(){
   $('items').replaceChildren(...items().map((it,i)=>{
     const name=el('input',{value:it.name,placeholder:'商品名',oninput(){ it.name=this.value; update(); }}); name.setAttribute('aria-label',letter(i)+'の商品名');
     const top=el('div',{className:'top'},el('b',{textContent:letter(i)}),name,el('button',{className:'line',textContent:'写真で入力',onclick:()=>openSheet(i)}));
-    const card=el('section',{className:'card'},top,fields(it,update),el('div',{className:'unit'}));
+    const card=el('section',{className:'card'},top,fields(it,k=>{ if(k==='unit') followUnit(i); update(); }),el('div',{className:'unit'}));
     if(items().length>2) card.append(el('button',{className:'plain',textContent:letter(i)+'を外す',onclick(){ items().splice(i,1); save(); render(); }}));
     return card;
   }));
@@ -47,17 +64,36 @@ function render(){
 
 function update(){
   save();
-  const c=CATS[state.cat], list=items(), {rows,rank,mixed}=compare(state.cat,list);
+  const c=CATS[state.cat], list=items(), {rows,rank,mixed,conflict,used}=compare(state.cat,list);
   $('note').textContent=mixed?'シングルとダブルが混ざっているので、ダブルは2倍の長さとして比べているよ。':(c.note||'');
+  const near=(a,b)=>Math.abs(a.unit-b.unit)<=b.unit*1e-9; // 計算の誤差だけ無視。丸めた値では比べない
   const same=(a,b)=>Math.abs(a.unit-b.unit)/b.unit<0.0005;
   const nm=i=>list[i].name.trim()||letter(i);
   [...$('items').children].forEach((card,i)=>{
     const r=rows[i];
     card.classList.toggle('best',!!r && rank.length>1 && same(r,rank[0]) && !same(rank[0],rank.at(-1)));
+    if(c.free){
+      const it=list[i], bad=['price','amount','count'].some(k=>String(it[k]).trim() && !(toNum(it[k])>0));
+      card.classList.toggle('best',!!r && !conflict && rank.length>1 && near(r,rank[0]) && !near(rank[0],rank.at(-1)));
+      card.querySelector('.unit').replaceChildren(...(r
+        ?[`合計${(toNum(it.amount)*toNum(it.count)).toLocaleString('ja-JP',{maximumFractionDigits:3})}${it.unit}・${r.perLabel}あたり`,el('strong',{textContent:yen2(r.unit)})]
+        :[bad?'0より大きい数字を入れてね':'値段と内容量を入れると、ここに出るよ']));
+      return;
+    }
     card.querySelector('.unit').replaceChildren(...(r?[c.perLabel+'あたり',el('strong',{textContent:yen(r.unit)+'円'})]:['値段と量を入れると、ここに出るよ']));
   });
   const out=$('result');
   if(rank.length<2){ out.textContent=rank.length?'もう1つ入れると比べられるよ':'2つの値段と量を入れてね'; return; }
+  if(c.free){
+    if(conflict){ out.replaceChildren(el('strong',{textContent:'比較できない'}),`${used.join('と')}は種類が違う単位だから、そろえられないよ`); return; }
+    const a=rank[0], b=rank.find(r=>!near(r,a)), all=rows.filter(Boolean).map(r=>`${nm(r.i)} ${yen2(r.unit)}`).join(' ／ ');
+    const line=el('div',{textContent:`${a.perLabel}あたり　${all}`});
+    if(!b){ out.replaceChildren(el('strong',{textContent:'同じ価格'}),line); return; }
+    const p=(1-a.unit/b.unit)*100;
+    out.replaceChildren(el('strong',{textContent:rank.filter(r=>near(r,a)).map(r=>nm(r.i)).join('と')+'がお得'}),line,
+      el('div',{textContent:`${nm(b.i)}より${yen2(b.unit-a.unit)}安い（${p<0.1?'0.1%未満':Math.round(p*10)/10+'%'}お得）`}));
+    return;
+  }
   const best=rank[0], next=rank.find(r=>!same(r,best));
   if(!next){ out.replaceChildren(el('strong',{textContent:'どれも同じ安さ'})); return; }
   const tied=rank.filter(r=>same(r,best)).map(r=>nm(r.i)).join('と');
@@ -82,7 +118,7 @@ function drawFields(){
 function mark(){ document.querySelectorAll('#sheetFields .f').forEach(f=>f.classList.toggle('target',!$('photoBox').hidden && f.dataset.key===target)); }
 $('close').onclick=()=>$('sheet').close();
 $('sheet').onclose=()=>{ job++; bmp?.close(); bmp=null; };
-$('apply').onclick=()=>{ items()[at]=draft; $('sheet').close(); save(); render(); };
+$('apply').onclick=()=>{ items()[at]=draft; $('sheet').close(); followUnit(at); save(); render(); };
 
 $('cam').onchange=$('lib').onchange=async function(){
   const file=this.files[0]; this.value=''; if(!file) return;
@@ -111,6 +147,7 @@ async function read(r){
   const labels={price:'値段',amount:CATS[state.cat].amount,count:CATS[state.cat].count};
   const hit=Object.keys(labels).filter(k=>got[k]).map(k=>labels[k]);
   $('status').textContent=(hit.length?hit.join('・')+'を入れたよ。写真と合っているか見てね。':'自動では入れられなかった。')
+    +(CATS[state.cat].free&&got.tax&&got.tax!=='incl'?'税抜の値段だから、税率（8%か10%）も見てね。':'')
     +(nums.length?'違うときは、赤い枠に入れたい数字をタップ。':'')+'読みたい所を指で囲むと、そこだけ読み直すよ。';
 }
 // 指で囲んだ所だけ読む
