@@ -28,6 +28,6 @@ function prep(bmp,r){
   g.putImageData(im,0,0); return c;
 }
 async function readPhoto(bmp,r){
-  const w=await getWorker();
+  const w=await getWorker(); await w.setParameters({ tessedit_pageseg_mode:'11', tessedit_char_whitelist:'' });
   return (await w.recognize(prep(bmp,r))).data.text;
 }

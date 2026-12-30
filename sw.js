@@ -1,6 +1,6 @@
 // 電波がなくても開けるように、使ったファイルを端末に残す
-const SHELL='shell-7', PARTS='parts-7.0.0';
-const FILES=['./','index.html','style.css','calc.js','ocr.js','app.js','memo.js','manifest.webmanifest','tokurabe-192.png','tokurabe-512.png','tokurabe-mask-512.png'];
+const SHELL='shell-8', PARTS='parts-7.0.0';
+const FILES=['./','index.html','style.css','calc.js','ocr.js','app.js','memo.js','scan.js','receipt.js','store.js','book.js','manifest.webmanifest','tokurabe-192.png','tokurabe-512.png','tokurabe-mask-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(SHELL).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>/^(shell|parts)-/.test(k)&&k!==SHELL&&k!==PARTS).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{

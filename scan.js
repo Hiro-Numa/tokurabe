@@ -1,0 +1,105 @@
+// レシートの写真を文字のかたまりに分けて読む。全部この端末の中で動く
+const Scan={
+  // 写真の中で一番大きい明るい部分＝紙
+  paper(b){
+    const k=200/Math.max(b.width,b.height), w=Math.max(1,Math.round(b.width*k)), h=Math.max(1,Math.round(b.height*k)), n=w*h;
+    const c=document.createElement('canvas'); c.width=w; c.height=h; const g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(b,0,0,w,h);
+    const d=g.getImageData(0,0,w,h).data, y=new Uint8Array(n), hist=new Array(256).fill(0);
+    for(let i=0;i<n;i++){ y[i]=(d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8; hist[y[i]]++; }
+    let sum=0,sb=0,wb=0,best=0,T=0; hist.forEach((v,i)=>sum+=v*i);
+    for(let i=0;i<256;i++){ wb+=hist[i]; if(!wb||wb===n) continue; sb+=i*hist[i]; const v=wb*(n-wb)*(sb/wb-(sum-sb)/(n-wb))**2; if(v>best){ best=v; T=i; } }
+    const seen=new Uint8Array(n); let R=null,most=0;
+    for(let s=0;s<n;s++){
+      if(seen[s]||y[s]<=T) continue;
+      const st=[s]; seen[s]=1; let m=0,x0=w,x1=0,y0=h,y1=0;
+      while(st.length){ const p=st.pop(),px=p%w,py=(p/w)|0; m++; x0=Math.min(x0,px); x1=Math.max(x1,px); y0=Math.min(y0,py); y1=Math.max(y1,py);
+        for(const q of [px?p-1:-1,px<w-1?p+1:-1,p-w,p+w]) if(q>=0&&q<n&&!seen[q]&&y[q]>T){ seen[q]=1; st.push(q); } }
+      if(m>most){ most=m; R={x:x0/k,y:y0/k,w:(x1-x0+1)/k,h:(y1-y0+1)/k}; }
+    }
+    return R && most>n*.08 ? R : {x:0,y:0,w:b.width,h:b.height};
+  },
+  // 影があっても文字が浮くように、まわりの明るさで割る。gray＝読む用、on＝文字の場所
+  flatten(b,r){
+    const W=Math.round(Math.min(1400,Math.sqrt(8e6*r.w/r.h))), c=document.createElement('canvas'); c.width=W; c.height=Math.max(1,Math.round(r.h*W/r.w));
+    const g=c.getContext('2d',{willReadFrequently:true}); g.imageSmoothingQuality='high'; g.drawImage(b,r.x,r.y,r.w,r.h,0,0,c.width,c.height);
+    const im=g.getImageData(0,0,c.width,c.height), d=im.data, w=c.width, h=c.height, I=new Uint32Array((w+1)*(h+1)), Y=new Uint8Array(w*h), on=new Uint8Array(w*h);
+    for(let y=0;y<h;y++){ let s=0; for(let x=0;x<w;x++){ const i=y*w+x, v=(d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8; Y[i]=v; s+=v; I[(y+1)*(w+1)+x+1]=I[y*(w+1)+x+1]+s; } }
+    const R=Math.round(w/28);
+    for(let y=0;y<h;y++){ const e=Math.max(0,y-R),f=Math.min(h,y+R+1); for(let x=0;x<w;x++){
+      const a=Math.max(0,x-R),z=Math.min(w,x+R+1), m=(I[f*(w+1)+z]-I[e*(w+1)+z]-I[f*(w+1)+a]+I[e*(w+1)+a])/((z-a)*(f-e))||1, i=y*w+x, q=Y[i]/m;
+      on[i]=q<.8?1:0; d[i*4]=d[i*4+1]=d[i*4+2]=Math.max(0,Math.min(255,(q-.45)/.5*255)); } }
+    g.putImageData(im,0,0); return {c,on,w,h};
+  },
+  // つながった黒い点を集めて文字に、近い文字を集めてかたまりにする
+  blocks({on,w,h}){
+    const box=[];
+    for(let s=0;s<w*h;s++){ if(!on[s]) continue; on[s]=0; const st=[s]; let n=0,x0=w,x1=0,y0=h,y1=0;
+      while(st.length){ const p=st.pop(),x=p%w,y=(p/w)|0; n++; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y;
+        for(let a=-1;a<2;a++) for(let b=-1;b<2;b++){ const X=x+a,Z=y+b,q=Z*w+X; if(X>=0&&X<w&&Z>=0&&Z<h&&on[q]){ on[q]=0; st.push(q); } } }
+      if(n>12) box.push({x0,x1,y0,y1,w:x1-x0+1,h:y1-y0+1,cy:(y0+y1)/2}); }
+    const hs=box.filter(b=>b.h>w*.018&&b.h<w*.07&&b.w<w*.08).map(b=>b.h).sort((a,b)=>a-b), H=hs[(hs.length*.6)|0]||w*.04;
+    const ok=box.filter(b=>b.h<H*2.2&&b.w<H*4&&b.x0>w*.005&&b.x1<w*.997).sort((a,b)=>a.y0-b.y0), big=ok.filter(b=>b.h>H*.55), par=big.map((_,i)=>i);
+    const root=i=>{ while(par[i]!==i) i=par[i]=par[par[i]]; return i; };
+    for(let i=0;i<big.length;i++) for(let j=i+1;j<big.length&&big[j].y0<big[i].y1+H;j++){
+      const gap=Math.max(big[i].x0,big[j].x0)-Math.min(big[i].x1,big[j].x1);
+      if(gap<H*1.15&&Math.abs(big[i].cy-big[j].cy)<H*.42) par[root(i)]=root(j); }
+    const G=new Map(); big.forEach((b,i)=>{ const r=root(i); G.has(r)?G.get(r).push(b):G.set(r,[b]); });
+    const make=a=>{ const t=a.filter(b=>b.h>H*.55); return {box:a,x0:Math.min(...a.map(b=>b.x0)),x1:Math.max(...a.map(b=>b.x1)),y0:Math.min(...a.map(b=>b.y0)),y1:Math.max(...a.map(b=>b.y1)),cy:t.reduce((s,b)=>s+b.cy,0)/t.length}; };
+    let L=[...G.values()];
+    // 点やハイフンなどの小さい物は、一番近いかたまりへ
+    for(const s of ok.filter(b=>b.h<=H*.55)){ let to=null,m=1e9;
+      for(const g of L) for(const b of g){ const gx=Math.max(0,b.x0-s.x1,s.x0-b.x1),gy=Math.max(0,b.y0-s.y1,s.y0-b.y1); if(gx<H*1.1&&gy<H*.25&&gx+gy*3<m){ m=gx+gy*3; to=g; } }
+      if(to) to.push(s); }
+    L=L.map(make);
+    // 合計などの横に広い数字は間があくので、右側だけもう一度つなぐ
+    for(let again=true;again;){ again=false;
+      outer: for(const a of L) for(const b of L) if(a!==b&&a.x0>w*.5&&b.x0>a.x0){ const gap=b.x0-a.x1; if(gap<H*1.9&&Math.abs(a.cy-b.cy)<H*.5){ L=L.filter(x=>x!==a&&x!==b); L.push(make([...a.box,...b.box])); again=true; break outer; } } }
+    return {H,L:L.filter(s=>s.x1-s.x0>H*.4).sort((a,b)=>a.cy-b.cy)};
+  },
+  // かたまり1つを、傾きを取って白い紙に写す。to＝文字の高さ
+  cut(src,s,H,to,part=false){
+    const p=Math.round(H*.45), t=s.box.filter(b=>b.h>H*.55), k=to/H, m=2;
+    const ws=t.map(b=>b.w/b.h).sort((a,b)=>a-b), wide=t.length>2&&ws[t.length>>1]>.85&&s.x0>src.width*.5?.55:1; // 横に伸びた数字は縮める
+    const c=document.createElement('canvas'); c.width=Math.ceil((s.x1-s.x0+1+p*2)*k*wide); c.height=Math.ceil((s.y1-s.y0+1+p*2)*k);
+    const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.imageSmoothingQuality='high';
+    if(t.length>3){ const n=t.length,mx=t.reduce((a,b)=>a+b.x0,0)/n,my=t.reduce((a,b)=>a+b.cy,0)/n; let u=0,v=0; for(const b of t){ u+=(b.x0-mx)*(b.cy-my); v+=(b.x0-mx)**2; }
+      const r=Math.atan(u/v); if(Math.abs(r)>.004&&Math.abs(r)<.12){ g.translate(c.width/2,c.height/2); g.rotate(-r); g.translate(-c.width/2,-c.height/2); } }
+    let box=s.box;
+    // くっついて1つになった数字は、一番すき間らしい所で切り離す
+    if(part&&t.length){ const mw=t.map(b=>b.w).sort((a,b)=>a-b)[t.length>>1]; let add=0; box=[];
+      for(const b of [...s.box].sort((a,b)=>a.x0-b.x0)){
+        if(b.h>H*.55&&b.w>mw*1.4&&b.w>b.h*.75){ const d=src.getContext('2d').getImageData(b.x0,b.y0,b.w,b.h).data; let at=0,lo=1e9;
+          for(let x=Math.round(b.w*.3);x<b.w*.7;x++){ let v=0; for(let y=0;y<b.h;y++) v+=255-d[(y*b.w+x)*4]; if(v<lo){ lo=v; at=x; } }
+          box.push({...b,w:at,cutR:1,add},{...b,x0:b.x0+at,w:b.w-at,cutL:1,add:add+H*.16}); add+=H*.16; }
+        else box.push({...b,add}); } }
+    if(part) for(const b of box) g.drawImage(src,b.x0-(b.cutL?0:m),b.y0-m,b.w+(b.cutL?0:m)+(b.cutR?0:m),b.h+m*2,(b.x0-(b.cutL?0:m)-s.x0+p+b.add-H*.2)*k*wide,(b.y0-m-s.y0+p)*k,(b.w+(b.cutL?0:m)+(b.cutR?0:m))*k*wide,(b.h+m*2)*k);
+    else for(const b of box) g.drawImage(src,b.x0-m,b.y0-m,b.w+m*2,b.h+m*2,(b.x0-m-s.x0+p)*k*wide,(b.y0-m-s.y0+p)*k,(b.w+m*2)*k*wide,(b.h+m*2)*k);
+    return c;
+  },
+  // 写真1枚 → [{x0,x1(0〜1),cy(文字の高さが1),text,nums:[読めた数字の候補]}]
+  async read(bmp,tick=()=>{},live=()=>true){
+    const w=await getWorker(), flat=this.flatten(bmp,this.paper(bmp)), {H,L}=this.blocks(flat), out=[];
+    try{
+      await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:''});
+      let done=0; const all=L.length*1.6;
+      for(const s of L){ if(!live()) return null;
+        const r=(await w.recognize(this.cut(flat.c,s,H,44))).data;
+        out.push({s,x0:s.x0/flat.w,x1:s.x1/flat.w,cy:s.cy/H,text:r.text.trim(),conf:r.confidence,nums:[]}); tick(++done/all); }
+      // 右側の短いかたまりは金額かもしれないので、数字だけとして大きさを変えて読み直す
+      await w.setParameters({tessedit_char_whitelist:'0123456789,.\\()-%'});
+      const P=out.filter(o=>o.x1>.68&&o.x0>.45&&o.s.x1-o.s.x0<H*11);
+      for(const o of P){ if(!live()) return null;
+        for(const to of Scan.sizes){ const r=(await w.recognize(this.cut(flat.c,o.s,H,to))).data; o.nums.push([r.text.trim(),Math.round(r.confidence)]); }
+        const r=(await w.recognize(this.cut(flat.c,o.s,H,44,true))).data; o.nums.push([r.text.trim(),Math.round(r.confidence)]);
+        // 文字の数より読めた数字が少ない時は、先頭の「¥」を外して読み直す
+        const big=o.s.box.filter(b=>b.h>H*.55).sort((a,b)=>a.x0-b.x0), seen=(o.text.match(/\d/g)||[]).length;
+        if(!/^[¥￥\\]/.test(o.text)&&big.length>seen+1&&big.length>2){ const box=o.s.box.filter(b=>b.x0>=big[1].x0-2); const q=(await w.recognize(this.cut(flat.c,{...o.s,box,x0:big[1].x0},H,44))).data; o.nums.push([q.text.trim(),Math.round(q.confidence)]); }
+        done+=L.length*.6/P.length; tick(Math.min(1,done/all)); }
+    } finally { await w.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:''}); }
+    // 紙の傾きの分だけ高さを直して、右の金額と左の商品名をそろえる
+    const tilt=L.map(s=>{ const t=s.box.filter(b=>b.h>H*.55); if(t.length<5) return null; const n=t.length,mx=t.reduce((a,b)=>a+b.x0,0)/n; let u=0,v=0; for(const b of t){ u+=(b.x0-mx)*(b.cy-s.cy); v+=(b.x0-mx)**2; } return u/v; }).filter(x=>x!==null&&Math.abs(x)<.12).sort((a,b)=>a-b);
+    const a=tilt.length?tilt[tilt.length>>1]:0;
+    return out.map(({s,...o})=>({...o,cy:(s.cy-a*((s.x0+s.x1)/2-flat.w/2))/H})).sort((p,q)=>p.cy-q.cy);
+  },
+  sizes:[30,36,44,56],
+};

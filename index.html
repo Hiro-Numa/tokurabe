@@ -14,7 +14,7 @@
 <header>
   <h1>TOKURABE</h1>
   <p class="tag">比べて、かしこく、お買い物。</p>
-  <div class="views"><button id="toCompare">くらべる</button><button id="toMemo">お買い物メモ</button></div>
+  <div class="views"><button id="toCompare">くらべる</button><button id="toMemo">お買い物メモ</button><button id="toBook">家計簿</button></div>
   <nav id="cats" aria-label="比べるもの"></nav>
 </header>
 <main id="compareView">
@@ -31,6 +31,19 @@
   <ul id="memoList"></ul>
   <p id="memoEmpty"></p>
   <div class="under"><button id="toLine" class="line">LINEで送る</button><button id="memoClear" class="plain">買った物を消す</button></div>
+</main>
+<main id="bookView" hidden>
+  <p class="month"><span id="monthName"></span><strong id="monthSum"></strong></p>
+  <div class="shots"><label class="line">レシートを撮る<input id="rcCam" type="file" accept="image/*" capture="environment"></label><label class="line">写真から選ぶ<input id="rcLib" type="file" accept="image/*" multiple></label></div>
+  <button id="rcHand" class="line wide">手で入力する</button>
+  <button id="rcResume" class="line wide" hidden>途中のレシートを続ける</button>
+  <p id="bookMsg" role="status"></p>
+  <div id="bookList"></div>
+  <section class="data"><h2>データの控え</h2>
+    <p id="backupInfo"></p>
+    <div class="under"><button id="backup" class="line">控えを保存</button><label class="line">控えから戻す<input id="restore" type="file" accept=".json,application/json"></label></div>
+    <p>家計簿とお買い物メモは、このスマホの中だけにあるよ。控えにレシートの写真は入らない。</p>
+  </section>
 </main>
 <footer id="result" aria-live="polite"></footer>
 
@@ -49,9 +62,28 @@
   <div id="sheetFields"></div>
   <button id="apply" class="main">この内容で入れる</button>
 </dialog>
+<dialog id="rcSheet" aria-labelledby="rcTitle">
+  <div class="sheetHead"><h2 id="rcTitle"></h2><button id="rcClose" class="plain">やめる</button></div>
+  <p id="rcStatus" role="status"></p>
+  <progress id="rcBar" max="1" value="0" hidden></progress>
+  <div id="rcShots"></div>
+  <div class="grid" id="rcHead"></div>
+  <div id="rcItems"></div>
+  <button id="rcAdd" class="line wide">＋ 商品を足す</button>
+  <div class="grid" id="rcFoot"></div>
+  <div id="rcSum" aria-live="polite"></div>
+  <div class="shots"><label class="line">続きを撮る<input id="rcMoreCam" type="file" accept="image/*" capture="environment"></label><label class="line">続きを選ぶ<input id="rcMoreLib" type="file" accept="image/*" multiple></label></div>
+  <label class="keep"><input id="rcKeep" type="checkbox">レシートの写真も残す</label>
+  <button id="rcSave" class="main">家計簿に入れる</button>
+  <button id="rcDelete" class="plain wide" hidden>このレシートを消す</button>
+</dialog>
 <script src="calc.js"></script>
 <script src="ocr.js"></script>
 <script src="app.js"></script>
+<script src="scan.js"></script>
+<script src="receipt.js"></script>
+<script src="store.js"></script>
+<script src="book.js"></script>
 <script src="memo.js"></script>
 </body>
 </html>
