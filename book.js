@@ -110,7 +110,8 @@ async function read(files){
       } finally { bmp.close(); }
     }
     const miss=[!cur.date&&'日付',!cur.store&&'店の名前',cur.total===null&&'合計'].filter(Boolean);
-    say((failed===files.length?'写真を開けなかった。もう一度撮ってみて。':added||cur.total!==null?`商品を${added}つ読んだよ。写真と見比べて、違う所を直してね。`:'レシートの文字を読めなかった。明るい所で撮り直すか、手で入力してね。')+(known?`前に入れた名前を${known}つ使ったよ。`:'')+(over?`重なって写った${over}つは1回だけにしたよ。`:'')+(miss.length&&failed<files.length?`${miss.join('・')}は読めなかったから空けてある。`:''));
+    const noname=added>1&&cur.items.filter(i=>!i.name).length>cur.items.length/2;
+    say((failed===files.length?'写真を開けなかった。もう一度撮ってみて。':added||cur.total!==null?`商品を${added}つ読んだよ。写真と見比べて、違う所を直してね。`:'レシートの文字を読めなかった。明るい所で撮り直すか、手で入力してね。')+(known?`前に入れた名前を${known}つ使ったよ。`:'')+(over?`重なって写った${over}つは1回だけにしたよ。`:'')+(miss.length&&failed<files.length?`${miss.join('・')}は読めなかったから空けてある。`:'')+(noname?'商品名がほとんど読めていないから、撮り直したほうが早いかも。紙に影が入らない明るい所で、紙を平らにして撮ってみて。':''));
   }catch(e){ if(live()) say('読み取りの準備ができなかった。初回だけ通信がいるので、つながる場所でもう一度。手で入力もできるよ。'); }
   finally{ if(live()){ $('rcSave').disabled=false; $('rcBar').hidden=true; } }
 }
