@@ -102,7 +102,7 @@ async function read(files){
         const small=await shrink(bmp); if(!live()) return; if(small){ shots.push(small); drawShots(); }
         const L=await Scan.read(bmp,v=>{ if(live()) $('rcBar').value=v; },live); if(!L||!live()) return;
         const r=Receipt.parse(L), c=cur; known+=Receipt.recall(r.items,c.regno||r.regno,list); const j=Receipt.join(c.items,r.items); c.items=j.items; over+=j.over; added+=r.items.length-j.over;
-        for(const k of ['date','time','regno','taxMode']) if(!c[k]) c[k]=r[k];
+        for(const k of ['date','time','regno','taxMode']) if(!c[k]){ c[k]=r[k]; if(k==='date'&&r.check.includes(k)) c.check.push(k); }
         for(const k of ['tax','off','total']) if(c[k]===null){ c[k]=r[k]; if(r.check.includes(k)) c.check.push(k); }
         // 登録番号が同じ店を前に入れていたら、その名前を使う
         if(!c.store&&c.regno){ const s=list.find(x=>x.regno===c.regno&&x.store); if(s){ c.store=s.store; c.check.push('store'); } }
