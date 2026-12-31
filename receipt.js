@@ -1,6 +1,22 @@
 // 読めた文字のかたまりから、日付・商品・税・合計を組み立てる（画面には触らない）
 const Receipt={
   tidy:t=>t.normalize('NFKC').replace(/[￥\\]/g,'¥').replace(/[✕✖×]/g,'x').replace(/ +/g,' ').replace(/([^\x21-\x7e]) (?=\S)/g,'$1').replace(/(\S) (?=[^\x21-\x7e])/g,'$1').trim(),
+  // 商品名でよくある崩れ方：「バ」が「パバ」と2つに読まれる、「ブロッ」の「ブ」が7やノになる
+  mend(t){
+    for(const [a,b] of ['パバ','ピビ','プブ','ペベ','ポボ','ぱば','ぴび','ぷぶ','ぺべ','ぽぼ']) t=t.replaceAll(a+b,b).replaceAll(b+a,b);
+    return t.replace(/[7ノ]ロッ/g,'ブロッ');
+  },
+  // 同じ店で前に入れた名前を使う。商品番号が同じ物、なければ読みがよく似た物。直してある名前を先に見る
+  recall(items,regno,past){
+    if(!regno) return 0; let n=0;
+    const P=past.filter(r=>r.regno===regno).sort((a,b)=>b.date.localeCompare(a.date)).flatMap(r=>r.items).filter(x=>x.name), fixed=x=>x.raw&&x.raw!==x.name, L=[...P.filter(fixed),...P.filter(x=>!fixed(x))];
+    const digits=s=>(s.normalize('NFKC').match(/\d+/g)||[]).join(), sim=(it,x)=>Math.max(Prices.sim(it.raw,x.raw||x.name),Prices.sim(it.raw,x.name));
+    for(const it of items){ if(!it.raw) continue;
+      let hit=it.code&&L.find(x=>x.code===it.code&&sim(it,x)>=.3), sure=!!hit;
+      if(!hit){ let best=.75; for(const x of L) if(!(it.code&&x.code)&&(digits(it.raw)===digits(x.raw||x.name))){ const s=sim(it,x); if(s>best){ best=s; hit=x; } } }
+      if(hit&&hit.name!==it.name){ it.name=hit.name; n++; if(!sure) it.check.push('name'); } }
+    return n;
+  },
   // 何回か読んだ数字を多数決にする。割れた時は alt に残して「見てね」の印をつける
   vote(o){
     const pt=new Map(); let n=0;
@@ -20,6 +36,8 @@ const Receipt={
   isPrice(o){
     if(o.x1<.68||!o.nums.length) return false;
     const t=this.tidy(o.text).replace(/ /g,'');
+    // 右まで届いた商品名を値段と間違えない。かな・漢字が2つ以上あれば、数字だけの読みがはっきりしている時だけ値段
+    if((t.match(/[\p{L}ー]/gu)||[]).length>1&&!o.nums.some(([s,c])=>c>=50&&/\d{2}/.test(s))) return false;
     return /[¥]/.test(t)||/^[^\d\-]{0,2}[-▲△]?[\d,.]+[^\d]{0,3}$/.test(t);
   },
   qty(t){
@@ -30,6 +48,8 @@ const Receipt={
     const T=L.map(o=>({...o,t:this.tidy(o.text)})), all=T.map(o=>o.t).join('\n');
     const out={date:'',time:'',regno:'',items:[],subtotal:null,tax:null,taxMode:'',off:null,total:null,check:[]};
     let m=all.replace(/ /g,'').match(/(20\d\d)[年\/.\-](\d{1,2})[月\/.\-](\d{1,2})/);
+    // 年の頭の数字が欠けても、「○○年○月○日」の形なら下2けたで決める
+    if(!m&&(m=all.replace(/ /g,'').match(/(\d\d)年(\d{1,2})月(\d{1,2})日/))) m=[m[0],'20'+m[1],m[2],m[3]];
     if(m){ const d=new Date(+m[1],m[2]-1,+m[3]); if(d.getMonth()===m[2]-1&&d.getDate()===+m[3]&&d-today<864e5) out.date=`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`; }
     m=all.match(/(?:^|[^\d])([01]?\d|2[0-3]) ?[:：] ?([0-5]\d)(?!\d)/); if(m) out.time=m[1].padStart(2,'0')+':'+m[2];
     m=all.replace(/ /g,'').match(/T(\d{13})(?!\d)/); if(m) out.regno='T'+m[1];
@@ -66,9 +86,10 @@ const Receipt={
         }
         // 「2個 x 98」だけの行が、前か後ろにある書き方
         if(it.qty===null&&r){ const x=rows.find(x=>{ const q=!x.used&&Math.abs(x.cy-r.cy)<2.8&&this.qty(x.t); return q&&q[0]*q[1]===p.v; }); if(x){ x.used=true; [it.qty,it.unit]=this.qty(x.t); } }
-        const mark=/^\d{4,} ?[*※]|[*※]|^軽| 軽$/.test(it.name)||/[※*軽]/.test(p.t);
+        const code=it.name.match(/^(\d{4,8})(?=\D)/)?.[1]||'', mark=/^\d{4,} ?[*※%]|[*※]|^軽| 軽$/.test(it.name)||/[※*軽]/.test(p.t);
         it.name=it.name.replace(/^[0-9A-Z]{5,8} ?(?=[*※])/,'').replace(/^\d{4,}(?=\D) ?/,'').replace(/^[*※%xX ]+|[*※ ]+$/g,'').trim();
         if(legend||mark) it.tax=mark?'8':legend?'10':'';
+        it.name=this.mend(it.name); if(code) it.code=code; it.raw=it.name;
         if(!p.sure) it.check.push('amount');
         out.items.push(it); continue;
       }
@@ -106,6 +127,9 @@ const Receipt={
         const fix=[...C.filter(a=>a[1]===gap).map(a=>[a]),...C.flatMap((a,x)=>C.slice(x+1).filter(b=>b[0]!==a[0]&&a[1]+b[1]===gap).map(b=>[a,b]))];
         if(fix.length===1) for(const [k,d] of fix[0]){ const i=out.items[k]; i.amount+=d; if(!i.check.includes('amount')) i.check.push('amount'); } }
     }
+    // 税の行が8%しかないレシートは、全部8%
+    const rate=rows.filter(r=>r.cy>(tailP[0]?.cy??1e9)-1).map(r=>r.t.replace(/ /g,'')).filter(t=>/[外内分税(（]/.test(t));
+    if(legend&&rate.some(t=>/(^|\D)8%/.test(t))&&!rate.some(t=>/10%/.test(t))) out.items.forEach(i=>i.tax='8');
     out.items.forEach(i=>{ delete i.alt; delete i.n; }); delete out.subAlt; delete out.totAlt;
     return out;
   },

@@ -8,21 +8,32 @@ const Scan={
     for(let i=0;i<n;i++){ y[i]=(d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8; hist[y[i]]++; }
     let sum=0,sb=0,wb=0,best=0,T=0; hist.forEach((v,i)=>sum+=v*i);
     for(let i=0;i<256;i++){ wb+=hist[i]; if(!wb||wb===n) continue; sb+=i*hist[i]; const v=wb*(n-wb)*(sb/wb-(sum-sb)/(n-wb))**2; if(v>best){ best=v; T=i; } }
-    const seen=new Uint8Array(n); let R=null,most=0;
+    const seen=new Uint8Array(n); let R=null,most=0,lo=null,hi=null;
     for(let s=0;s<n;s++){
       if(seen[s]||y[s]<=T) continue;
-      const st=[s]; seen[s]=1; let m=0,x0=w,x1=0,y0=h,y1=0;
-      while(st.length){ const p=st.pop(),px=p%w,py=(p/w)|0; m++; x0=Math.min(x0,px); x1=Math.max(x1,px); y0=Math.min(y0,py); y1=Math.max(y1,py);
+      const st=[s]; seen[s]=1; let m=0,x0=w,x1=0,y0=h,y1=0; const a=new Array(h).fill(w), z=new Array(h).fill(-1);
+      while(st.length){ const p=st.pop(),px=p%w,py=(p/w)|0; m++; if(px<a[py]) a[py]=px; if(px>z[py]) z[py]=px; x0=Math.min(x0,px); x1=Math.max(x1,px); y0=Math.min(y0,py); y1=Math.max(y1,py);
         for(const q of [px?p-1:-1,px<w-1?p+1:-1,p-w,p+w]) if(q>=0&&q<n&&!seen[q]&&y[q]>T){ seen[q]=1; st.push(q); } }
-      if(m>most){ most=m; R={x:x0/k,y:y0/k,w:(x1-x0+1)/k,h:(y1-y0+1)/k}; }
+      if(m>most){ most=m; lo=a; hi=z; R={x:x0/k,y:y0/k,w:(x1-x0+1)/k,h:(y1-y0+1)/k}; }
     }
-    return R && most>n*.08 ? R : {x:0,y:0,w:b.width,h:b.height};
+    if(!R||most<=n*.08) return {x:0,y:0,w:b.width,h:b.height};
+    // 紙の左右のふちを、まっすぐな線で近似する。ふちの外（机など）は後で消す
+    const ys=[]; for(let i=0;i<h;i++) if(hi[i]>=0) ys.push(i);
+    const line=(v,out)=>{ const half=ys.length>>1, sl=[]; for(let i=0;i+half<ys.length;i++) sl.push((v[ys[i+half]]-v[ys[i]])/(ys[i+half]-ys[i])); const m=sl.sort((a,b)=>a-b)[sl.length>>1]||0;
+      const e=ys.map(i=>v[i]-m*i).sort((a,b)=>a-b); return {m,c:e[Math.round((e.length-1)*out)]}; };
+    const A=line(lo,.1), Z=line(hi,.9);
+    R.left=y=>{ const v=A.m*y*k+A.c; return v<1?0:(v+1)/k; }; R.right=y=>{ const v=Z.m*y*k+Z.c; return v>w-2?b.width:v/k; };
+    return R;
   },
   // 影があっても文字が浮くように、まわりの明るさで割る。gray＝読む用、on＝文字の場所
   flatten(b,r){
     const W=Math.round(Math.min(1400,Math.sqrt(8e6*r.w/r.h))), c=document.createElement('canvas'); c.width=W; c.height=Math.max(1,Math.round(r.h*W/r.w));
     const g=c.getContext('2d',{willReadFrequently:true}); g.imageSmoothingQuality='high'; g.drawImage(b,r.x,r.y,r.w,r.h,0,0,c.width,c.height);
     const im=g.getImageData(0,0,c.width,c.height), d=im.data, w=c.width, h=c.height, I=new Uint32Array((w+1)*(h+1)), Y=new Uint8Array(w*h), on=new Uint8Array(w*h);
+    // 紙の外は、ふちのすぐ内側の明るさで塗る。机の木目を文字と間違えない
+    if(r.left) for(let y=0;y<h;y++){ const sy=r.y+y*r.h/h, a=Math.max(0,Math.min(w-9,Math.round((r.left(sy)-r.x)*w/r.w))), z=Math.max(a+8,Math.min(w,Math.round((r.right(sy)-r.x)*w/r.w)));
+      const fill=(f,t,s)=>{ if(t<=f) return; const q=[]; for(let x=s;x<s+8;x++) q.push((d[(y*w+x)*4]*77+d[(y*w+x)*4+1]*150+d[(y*w+x)*4+2]*29)>>8); q.sort((a,b)=>a-b); for(let x=f;x<t;x++){ const i=(y*w+x)*4; d[i]=d[i+1]=d[i+2]=q[5]; } };
+      fill(0,a,a); fill(z,w,z-8); }
     for(let y=0;y<h;y++){ let s=0; for(let x=0;x<w;x++){ const i=y*w+x, v=(d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8; Y[i]=v; s+=v; I[(y+1)*(w+1)+x+1]=I[y*(w+1)+x+1]+s; } }
     const R=Math.round(w/28);
     for(let y=0;y<h;y++){ const e=Math.max(0,y-R),f=Math.min(h,y+R+1); for(let x=0;x<w;x++){

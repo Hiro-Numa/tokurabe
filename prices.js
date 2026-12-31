@@ -77,6 +77,7 @@ function near(a,b){
   const L=Math.max(x.length,y.length); if(Math.min(x.length,y.length)<3||Math.abs(x.length-y.length)>L*.34) return 0;
   const s=1-dist(x,y)/L; return s>=.66?s:0;
 }
+const sim=(a,b)=>{ const x=Cats.key(a), y=Cats.key(b), L=Math.max(x.length,y.length); return L?1-dist(x,y)/L:0; };
 const parted=(a,b)=>a.keys.some(x=>b.keys.some(y=>no.has(pair(x,y))));
 const score=(a,b)=>Math.max(...a.keys.flatMap(x=>b.keys.map(y=>near(x,y))));
 function hints(P){ const L=P.slice(0,500), out=[]; for(let i=0;i<L.length;i++) for(let j=i+1;j<L.length;j++){ const s=score(L[i],L[j]); if(s&&!parted(L[i],L[j])) out.push({a:L[i],b:L[j],s}); } return out.sort((a,b)=>b.s-a.s); }
@@ -107,5 +108,5 @@ const merge=d=>change(()=>{
   for(const [w,l] of c.links) if(!links.has(w)) links.set(w,l);
   for(const p of c.no){ const [a,b]=p.split('\n'), g=groupOf(a); if(!g||g!==groupOf(b)) no.add(p); }
 });
-return {norm,data,products,stats,kinds,labelOf,near,score,hints,join,part,breakUp,differ,rename,setSize,merge,link,linkOf:w=>links.get(w)||null,sizeOf:k=>sizes.get(k)||null,isGroup:p=>p.id.startsWith('g:')};
+return {norm,data,products,stats,kinds,labelOf,near,sim,score,hints,join,part,breakUp,differ,rename,setSize,merge,link,linkOf:w=>links.get(w)||null,sizeOf:k=>sizes.get(k)||null,isGroup:p=>p.id.startsWith('g:')};
 })();
