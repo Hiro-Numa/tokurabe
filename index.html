@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="kurasist-192.png">
 <link rel="apple-touch-icon" href="kurasist-192.png">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
 <header>
@@ -29,6 +29,7 @@
   <p id="moved" role="status"></p>
   <ul id="memoList"></ul>
   <p id="memoEmpty"></p>
+  <button id="toToday" class="line wide" hidden>まとめて「今日買う物」へ</button>
   <div class="under"><button id="toLine" class="line">LINEで送る</button><button id="memoClear" class="plain">買った物を消す</button></div>
 </main>
 <main id="bookView" hidden>
@@ -107,6 +108,12 @@
   <div id="mgList"></div>
   <div class="stick"><button id="mgSave" class="main">まとめる</button><button id="mgNone" class="plain wide">値段を出さない</button></div>
 </dialog>
+<dialog id="mvSheet" aria-labelledby="mvTitle">
+  <div class="sheetHead"><h2 id="mvTitle">今日買う物を選ぶ</h2><button id="mvClose" class="plain">やめる</button></div>
+  <button id="mvAll" class="line wide"></button>
+  <div id="mvList"></div>
+  <div class="stick"><button id="mvGo" class="main"></button></div>
+</dialog>
 <dialog id="lnSheet" aria-labelledby="lnTitle">
   <div class="sheetHead"><h2 id="lnTitle">LINEで送る物を選ぶ</h2><button id="lnClose" class="plain">やめる</button></div>
   <p class="booksLabel" id="lnSayL">いちばん上に付けるひとこと</p>
@@ -144,18 +151,18 @@
   <button id="rcSave" class="main">家計簿に入れる</button>
   <button id="rcDelete" class="plain wide" hidden>このレシートを消す</button>
 </dialog>
-<script src="calc.js?v=22"></script>
-<script src="ocr.js?v=22"></script>
-<script src="app.js?v=22"></script>
-<script src="scan.js?v=22"></script>
-<script src="receipt.js?v=22"></script>
-<script src="store.js?v=22"></script>
-<script src="cats.js?v=22"></script>
-<script src="prices.js?v=22"></script>
-<script src="stats.js?v=22"></script>
-<script src="book.js?v=22"></script>
-<script src="pview.js?v=22"></script>
-<script src="mprice.js?v=22"></script>
-<script src="memo.js?v=22"></script>
+<script src="calc.js?v=23"></script>
+<script src="ocr.js?v=23"></script>
+<script src="app.js?v=23"></script>
+<script src="scan.js?v=23"></script>
+<script src="receipt.js?v=23"></script>
+<script src="store.js?v=23"></script>
+<script src="cats.js?v=23"></script>
+<script src="prices.js?v=23"></script>
+<script src="stats.js?v=23"></script>
+<script src="book.js?v=23"></script>
+<script src="pview.js?v=23"></script>
+<script src="mprice.js?v=23"></script>
+<script src="memo.js?v=23"></script>
 </body>
 </html>

@@ -1,18 +1,21 @@
 // お買い物メモ。比較とは別に、この端末の中だけに残す
 {
 const MKEY='tokurabe-memo-1';
-const PLACES={ food:'食品', drug:'ドラッグストア', hyaku:'100均', want:'ほしい物' };
-let memo={view:'compare',place:'food',lists:{},hist:{}};
-try{ const m=JSON.parse(localStorage.getItem(MKEY)); if(m && PLACES[m.place]) memo={...memo,...m}; }catch{}
+// today＝今日買う物（ほかのメモから移すと、元の場所を from に覚える）、soon＝そろそろなくなりそう、want＝簡易メモ
+const PLACES={ today:'今日買う物', soon:'そろそろなくなりそう', food:'食品', drug:'ドラッグストア', hyaku:'100均', want:'簡易メモ' };
+let memo={view:'compare',place:'today',lists:{},hist:{}};
+try{ const m=JSON.parse(localStorage.getItem(MKEY)); if(m) memo={...memo,...m,place:PLACES[m.place]?m.place:'today'}; }catch{}
 const keep=()=>{ try{ localStorage.setItem(MKEY,JSON.stringify(memo)); $('memoError').hidden=true; }catch{ $('memoError').hidden=false; } };
 const listOf=p=>memo.lists[p] ||= [], left=p=>listOf(p).filter(x=>!x.done);
 let tidy=false;
 
-function put(p,text){
+function put(p,text,from){
   const t=text.trim().replace(/\s+/g,' '); if(!t) return;
   const old=listOf(p).find(x=>x.t===t);
-  if(old) old.done=false; else listOf(p).push({t,done:false});
+  if(old){ if(old.done&&from) old.from=from; old.done=false; } else listOf(p).push({t,done:false,...(from?{from}:{})});
 }
+// 物を別のメモへ移す。元のメモからは消す
+function move(p,xs,to){ for(const x of xs){ listOf(p).splice(listOf(p).indexOf(x),1); put(to,x.t,to==='today'?p:undefined); } keep(); drawMemo(); $('moved').textContent=(xs.length>1?xs.length+'つ':`「${xs[0].t}」`)+`を「${PLACES[to]}」に移したよ`; }
 // よく買う物の候補。新しく書いた物・何度も書いた物を前に出す
 function remember(p,text){
   const t=text.trim().replace(/\s+/g,' '); if(!t || p==='want') return;
@@ -34,7 +37,7 @@ function drawPlaces(){
   }));
 }
 function drawHist(){
-  const p=memo.place, typed=$('memoText').value.trim(), have=new Set(left(p).map(x=>x.t));
+  const p=memo.place, typed=$('memoText').value.trim(), have=new Set([...left(p),...left('today')].map(x=>x.t)); // 今日買う物に移した物も候補に出さない
   const h=(memo.hist[p]||[]).filter(x=>tidy||(!have.has(x.t)&&x.t.includes(typed))).slice(0,tidy?60:10);
   if(!h.length) tidy=false;
   $('histBox').hidden=!h.length;
@@ -49,26 +52,38 @@ function drawHist(){
 }
 function drawRows(){
   const p=memo.place, l=listOf(p), rows=[...l.filter(x=>!x.done),...l.filter(x=>x.done)];
-  $('memoList').replaceChildren(...rows.map(x=>{
+  const row=x=>{
     const box=el('input',{type:'checkbox',checked:x.done,onchange(){ x.done=this.checked; keep(); drawMemo(); }});
     const li=el('li',{className:x.done?'done':''},el('label',{},box,el('span',{textContent:x.t})));
     if(p==='want' && !x.done){
-      const s=el('select',{onchange(){ l.splice(l.indexOf(x),1); put(this.value,x.t); keep(); drawMemo(); $('moved').textContent=`「${x.t}」を${PLACES[this.value]}に移したよ`; }},
-        new Option('今度買う','',true,true),...Object.entries(PLACES).filter(([k])=>k!=='want').map(([k,n])=>new Option(n+'に移す',k)));
+      const s=el('select',{onchange(){ move(p,[x],this.value); }},
+        new Option('移す','',true,true),...Object.entries(PLACES).filter(([k])=>k!=='want').map(([k,n])=>new Option(n+'へ',k)));
       s.options[0].disabled=true; s.setAttribute('aria-label',x.t+'を移す'); li.append(s);
+    }
+    else if(!x.done && (p!=='today' || PLACES[x.from])){
+      const back=p==='today', b=el('button',{type:'button',className:back?'plain':'go',textContent:back?'戻す':'今日買う',onclick(){ move(p,[x],back?x.from:'today'); }});
+      b.setAttribute('aria-label',back?`${x.t}を${PLACES[x.from]}に戻す`:`${x.t}を今日買う物に移す`); li.append(b);
     }
     const price=!x.done&&Mprice.line(x.t); if(price) li.append(price);
     return li;
-  }));
+  };
+  if(p!=='today') return $('memoList').replaceChildren(...rows.map(row));
+  // 今日買う物は、お店で見やすいように元のメモごとにまとめる。買った物は下へ
+  const out=[], todo=rows.filter(x=>!x.done), kinds=[...Object.keys(PLACES).filter(k=>k!=='today'),''];
+  for(const k of kinds){ const g=todo.filter(x=>(PLACES[x.from]?x.from:'')===k); if(g.length){ if(todo.some(x=>PLACES[x.from])) out.push(el('li',{className:'mh',textContent:k?PLACES[k]:'ここで書いた物'})); out.push(...g.map(row)); } }
+  const got=rows.filter(x=>x.done); if(out.length&&got.length) out.push(el('li',{className:'mh',textContent:'買った物'}));
+  $('memoList').replaceChildren(...out,...got.map(row));
 }
+const EMPTY={ today:'ほかのメモで「今日買う」を押すと、ここに集まるよ。ここに直接書いてもOK。', soon:'減ってきた物に気づいたら、ここに書いておこう。', want:'何でも書いておけるメモ。買う物は「移す」でほかのメモに送れるよ。' };
 function drawMemo(){
   const p=memo.place, l=listOf(p), rows=l;
   drawPlaces(); drawHist(); drawRows();
   $('moved').textContent='';
   $('memoEmpty').hidden=rows.length>0;
-  $('memoEmpty').textContent=p==='want'?'急がないけど、いつか買いたい物を書いておこう。':'買う物を書いて「追加」を押してね。';
+  $('memoEmpty').textContent=EMPTY[p]||'買う物を書いて「追加」を押してね。';
   $('toLine').disabled=!left(p).length;
-  $('memoClear').hidden=!l.some(x=>x.done);
+  $('memoClear').hidden=!l.some(x=>x.done); $('memoClear').textContent=p==='want'?'済んだ物を消す':'買った物を消す';
+  $('toToday').hidden=p==='today'||left(p).length<2; $('memoText').placeholder=p==='want'?'何でも書いてね':p==='soon'?'例：洗剤':'例：牛乳 2本';
 }
 // 送る文のいちばん上のひとこと。前に選んだ物を覚えておく
 const SAY=['これ買ってきて','これ買う予定','これいる？',''];
@@ -96,6 +111,14 @@ $('toLine').onclick=()=>{ send=new Set(); drawSay(); drawLine(); $('lnSheet').sh
 $('lnAll').onclick=()=>{ const l=left(memo.place); send=new Set(send.size===l.length?[]:l); drawLine(); };
 $('lnClose').onclick=()=>$('lnSheet').close();
 $('lnSend').onclick=()=>{ const l=left(memo.place).filter(x=>send.has(x)); if(!l.length) return; $('lnSheet').close(); location.href='https://line.me/R/share?text='+encodeURIComponent(lineText(l)); };
+// まとめて「今日買う物」へ移す
+let pick=new Set();
+const mvCount=()=>{ const n=left(memo.place).length; $('mvGo').disabled=!pick.size; $('mvGo').textContent=pick.size?`選んだ${pick.size}つを今日買う物へ`:'今日買う物を選んでね'; $('mvAll').textContent=pick.size===n?'全部外す':'全部選ぶ'; };
+function drawMove(){ $('mvList').replaceChildren(...left(memo.place).map(x=>el('label',{className:'mg'},el('input',{type:'checkbox',checked:pick.has(x),onchange(){ this.checked?pick.add(x):pick.delete(x); mvCount(); }}),el('span',{},el('b',{textContent:x.t}))))); mvCount(); }
+$('toToday').onclick=()=>{ pick=new Set(); drawMove(); $('mvSheet').showModal(); $('mvSheet').scrollTop=0; };
+$('mvAll').onclick=()=>{ const l=left(memo.place); pick=new Set(pick.size===l.length?[]:l); drawMove(); };
+$('mvClose').onclick=()=>$('mvSheet').close();
+$('mvGo').onclick=()=>{ const l=left(memo.place).filter(x=>pick.has(x)); if(!l.length) return; $('mvSheet').close(); move(memo.place,l,'today'); };
 if(!['compare','memo','book','price'].includes(memo.view)) memo.view='compare';
 Mprice.bind(drawRows); drawView(); drawMemo(); Mprice.load(); if(memo.view==='book') Book.draw(); if(memo.view==='price') Pview.draw();
 }

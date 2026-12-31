@@ -162,8 +162,8 @@ async function restore(text){
   Cats.merge(d.cats); const priceOk=Prices.merge(d.prices);
   // メモは、今ない物だけ足す
   let memo; try{ memo=JSON.parse(localStorage.getItem(MEMO)); }catch{} memo||={view:'book',place:'food',lists:{},hist:{}}; memo.lists||={}; memo.hist||={};
-  for(const p of ['food','drug','hyaku','want']) for(const [k,make] of [['lists',x=>({t:x.t.slice(0,100),done:!!x.done})],['hist',x=>({t:x.t.slice(0,100),n:+x.n||1,at:+x.at||0})]]){
-    const src=d.memo?.[k]?.[p]; if(!Array.isArray(src)) continue; const to=memo[k][p] ||= []; for(const x of src) if(typeof x?.t==='string'&&x.t&&!to.some(y=>y.t===x.t)) to.push(make(x)); }
+  for(const p of ['today','soon','food','drug','hyaku','want']) for(const [k,make] of [['lists',x=>({t:x.t.slice(0,100),done:!!x.done,...(p==='today'&&['soon','food','drug','hyaku','want'].includes(x.from)?{from:x.from}:{})})],['hist',x=>({t:x.t.slice(0,100),n:+x.n||1,at:+x.at||0})]]){
+    const src=d.memo?.[k]?.[p]; if(!Array.isArray(src)) continue; const to=memo[k][p] ||= []; for(const x of src) if(typeof x?.t==='string'&&x.t&&!to.some(y=>y.t===x.t)&&!(k==='lists'&&p!=='today'&&memo.lists.today?.some(y=>y.t===x.t&&y.from===p))) to.push(make(x)); }
   localStorage.setItem(MEMO,JSON.stringify(memo));
   const bad=d.receipts.length-good.length; return {ok:`レシート${add.length}件を戻したよ。`+(bad?`${bad}件は形がおかしくて戻せなかった。`:'')+(priceOk?'':'商品の値段の設定は戻せなかった。スマホの空き容量を見てね。')};
 }
