@@ -50,6 +50,14 @@ const Receipt={
   },
   // 登録番号の最初の1けたは、残り12けたの計算で決まる。Tが読めなくても、これで本物か確かめる
   regOk(n){ let s=0; for(let i=1;i<=12;i++){ const p=+n[13-i]; s+=p*(i%2?1:2); } return +n[0]===9-s%9; },
+  // 店の名前。商品より上にある、大きなロゴか「○○店」の行。自信がなければ空のまま
+  CHAINS:[[/SEIYU|西友/i,'西友'],[/(7|セブン).{0,2}(ELEVEN|イレブン)/i,'セブン-イレブン'],[/Family ?Mart|ファミリーマート/i,'ファミリーマート'],[/LAWSON|ローソン/i,'ローソン'],[/MINI ?STOP|ミニストップ/i,'ミニストップ'],[/DAISO|ダイソー/i,'ダイソー'],[/Seria|セリア/i,'セリア'],[/マツモトキヨシ/,'マツモトキヨシ'],[/ウエルシア|welcia/i,'ウエルシア'],[/スギ薬局/,'スギ薬局'],[/サンドラッグ/,'サンドラッグ'],[/ヤオコー/,'ヤオコー'],[/マルエツ/,'マルエツ'],[/業務スーパー/,'業務スーパー'],[/まいばすけっと/,'まいばすけっと'],[/ロピア|LOPIA/i,'ロピア'],[/ドン.?キホーテ/,'ドン・キホーテ'],[/CAINZ|カインズ/i,'カインズ'],[/NITORI|ニトリ/i,'ニトリ']],
+  shop(T){
+    const end=Math.min(1e9,...T.filter(o=>/20\d\d ?[年\/.\-]|[¥￥] ?\d|T\d{9}|登.{0,3}号/.test(o.t)).map(o=>o.cy)), top=T.filter(o=>o.h&&o.cy<end-.3&&o.conf>=85&&o.x0<.8);
+    for(const [re,name] of this.CHAINS) if(top.some(o=>re.test(o.t))) return name;
+    const ok=top.map(o=>({...o,t:o.t.replace(/[ (（]*(TEL|電話)?[:： ]*0\d{1,4}[-ー(（]\d.*$/i,'').trim()})).filter(o=>(o.t.match(/\p{L}/gu)||[]).length>2&&o.t.length<26&&!/領収|レシート|ありがと|来店|いらっしゃ|[都道府県].*[市区町村]|〒|http|www|営業時間|電話|TEL/i.test(o.t));
+    const big=ok.filter(o=>o.h>=1.9).sort((a,b)=>b.h-a.h)[0], s=big||ok.filter(o=>o.t.length>4&&/店$/.test(o.t))[0]; return s?s.t.replace(/([A-Z]{2,})([A-Z][a-z])/g,'$1 $2'):'';
+  },
   parse(L,today=new Date()){
     const T=L.map(o=>({...o,t:this.tidy(o.text)})), all=T.map(o=>o.t).join('\n');
     const out={date:'',time:'',regno:'',items:[],subtotal:null,tax:null,taxMode:'',off:null,total:null,check:[],subAlt:[],totAlt:[],taxAlt:[]};
@@ -64,8 +72,11 @@ const Receipt={
     out.date=day.v; if(day.split) out.check.push('date');
     const clock=two=>pickBy(t=>{ const m=two?t.match(/(?:^|[^\d])([01]\d|2[0-3]) ?[:：] ?([0-5]\d)(?!\d)/):t.match(/(?:^|[^\d])([01]?\d|2[0-3]) ?[:：] ?([0-5]\d)(?!\d)/)||t.replace(/ /g,'').match(/\d日(?:[(（].[)）])?([01]?\d|2[0-3])[.,・]([0-5]\d)(?!\d)/); return m?m[1].padStart(2,'0')+':'+m[2]:''; }), two=clock(true), one=clock(false);
     out.time=two.v||(one.n>1||reads.length<4?one.v:''); // 「10:01」の1が欠けて「1:01」になった読みより、2けたの読みを先に
-    out.regno=pickBy(t=>{ t=t.replace(/ /g,''); let m=t.match(/T(\d{13})(?!\d)/); if(m&&this.regOk(m[1])) return 'T'+m[1]; for(const q of t.matchAll(/(?:号\D{0,3}\d?|[T「『Γ丁])(\d{13})(?!\d)/g)) if(this.regOk(q[1])) return 'T'+q[1]; return m?'T'+m[1]:''; }).v;
-
+    out.regno=pickBy(t=>{ t=t.replace(/ /g,''); const l=t.match(/(?:^|[^\d])[1I](\d{13})(?!\d)/); if(l&&this.regOk(l[1])) return 'T'+l[1]; // 「T」が1に見えた時
+      let m=t.match(/T(\d{13})(?!\d)/); if(m&&this.regOk(m[1])) return 'T'+m[1]; for(const q of t.matchAll(/(?:号\D{0,3}\d?|[T「『Γ丁])(\d{13})(?!\d)/g)) if(this.regOk(q[1])) return 'T'+q[1]; return m?'T'+m[1]:''; }).v;
+    // 検算が合わない番号は、どの読みでも同じ数字だった時だけ使う（違う店の名前が入らないように）
+    if(out.regno&&!this.regOk(out.regno.slice(1))){ const d=new Set(L.flatMap(o=>[o.text,...(o.reads||[]).map(r=>r.text),...(o.more||[]).map(r=>r.text||'')]).flatMap(t=>(t||'').replace(/ /g,'').match(/\d{13}(?!\d)/g)||[]).filter(n=>{ let k=0; for(let i=0;i<13;i++) k+=n[i]===out.regno[i+1]; return k>8; })); if(d.size>1) out.regno=''; }
+    out.store=this.shop(T);
     const P=[],N=[]; for(const o of T){ const v=this.isPrice(o)&&this.vote(o); v?P.push({...o,...v}):N.push(o); }
     // 同じ行に値段が2つある時は、右の方が払った金額。「(元 ¥1,290)」のような左の数字は説明
     for(const p of [...P]) if(/[)）]$/.test(p.t)&&P.some(q=>q.x0>p.x1&&Math.abs(q.cy-p.cy)<.6)){ P.splice(P.indexOf(p),1); N.push(p); }

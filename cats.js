@@ -1,17 +1,19 @@
 // 分類と集計の計算（画面には触らない）
 const Cats=(()=>{
 const KEY='tokurabe-cats-1';
-const BASE=[['food','食費'],['out','外食'],['drink','飲料'],['alcohol','酒類'],['daily','日用品'],['medicine','医薬品'],['beauty','美容・化粧品'],['clothes','衣類'],['pet','ペット用品'],['other','その他']];
+const BASE=[['food','食費'],['out','外食'],['drink','飲料'],['alcohol','酒類'],['tobacco','タバコ'],['daily','日用品'],['medicine','医薬品'],['beauty','美容・化粧品'],['clothes','衣類'],['pet','ペット用品'],['other','その他']];
 // 色は分類ごとに固定。順位が変わっても同じ色
-const COLOR={food:'#257de0',out:'#f47230',drink:'#00b894',alcohol:'#f2a600',daily:'#ee7fac',medicine:'#008a17',beauty:'#6a4ce2',clothes:'#ec4647',pet:'#5b6475',other:'#8f98a8','':'#c9ced7'};
+const COLOR={food:'#257de0',out:'#f47230',drink:'#00b894',alcohol:'#f2a600',tobacco:'#8a5a2b',daily:'#ee7fac',medicine:'#008a17',beauty:'#6a4ce2',clothes:'#ec4647',pet:'#5b6475',other:'#8f98a8','':'#c9ced7'};
 const okId=v=>typeof v==='string'&&/^[\w-]{1,30}$/.test(v), okName=v=>typeof v==='string'&&v.trim()?v.trim().slice(0,20):'';
 let list=BASE.map(([id,name])=>({id,name})), learn=new Map(), budget=null, budgetMy=null;
 const okList=a=>{ const seen=new Set(), out=[]; for(const c of Array.isArray(a)?a:[]) if(okId(c?.id)&&okName(c.name)&&!seen.has(c.id)){ seen.add(c.id); out.push({id:c.id,name:okName(c.name)}); } return out.slice(0,40); };
+// あとから増やした「タバコ」を、前から使っている人の分類にも1回だけ足す（自分で消したら、もう足さない）
+const addTobacco=()=>{ if(list.length>=40||list.some(c=>c.id==='tobacco'||/^(タバコ|たばこ|煙草)/.test(c.name))) return; const i=list.findIndex(c=>c.id==='alcohol'), o=list.findIndex(c=>c.id==='other'); list.splice(i>=0?i+1:o>=0?o:list.length,0,{id:'tobacco',name:'タバコ'}); };
 const okLearn=a=>(Array.isArray(a)?a:[]).filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&x[0]&&x[0].length<=101&&okId(x[1])).map(x=>[x[0],x[1]]);
 const okBudget=n=>Number.isInteger(n)&&n>0&&n<1e8?n:null;
-try{ const d=JSON.parse(localStorage.getItem(KEY)); if(d){ const l=okList(d.list); if(l.length) list=l; learn=new Map(okLearn(d.learn)); budget=okBudget(d.budget); budgetMy=okBudget(d.budgetMy); } }catch{}
+try{ const d=JSON.parse(localStorage.getItem(KEY)); if(d){ const l=okList(d.list); if(l.length){ list=l; if(!(d.v>=2)) addTobacco(); } learn=new Map(okLearn(d.learn)); budget=okBudget(d.budget); budgetMy=okBudget(d.budgetMy); } }catch{}
 if(!list.some(c=>c.id==='other')) list.push({id:'other',name:'その他'});
-const data=()=>({list,learn:[...learn].slice(-3000),budget,budgetMy});
+const data=()=>({v:2,list,learn:[...learn].slice(-3000),budget,budgetMy});
 const save=()=>{ try{ localStorage.setItem(KEY,JSON.stringify(data())); return true; }catch{ return false; } };
 const has=id=>list.some(c=>c.id===id);
 // 覚える時の名前。読み取りで割れやすい濁点・空白・記号の違いは同じ物とみなす
@@ -21,6 +23,7 @@ const alike=(a,b)=>{ const p=pairs(a),q=pairs(b); let n=0; p.forEach(x=>q.has(x)
 const EAT=/食堂|居酒屋|レストラン|カフェ|喫茶|珈琲店|ラーメン|らーめん|中華そば|寿司|鮨|焼肉|焼鳥|牛丼|うどん|そば処|定食|マクドナルド|モスバーガー|ケンタッキー|スターバックス|スタバ|ドトール|コメダ|ガスト|サイゼリ[ヤア]|デニーズ|ジョナサン|バーミヤン|吉野家|松屋|すき家|スシロー|くら寿司|はま寿司|丸亀製麺|餃子の王将|日高屋/;
 const DRINK=/お茶(?!漬)|緑茶|麦茶|ウーロン|烏龍|紅茶|ほうじ茶|ジャスミン茶|コーヒー|珈琲|ジュース|コーラ|サイダー|炭酸水|天然水|ミネラルウォーター|スポーツドリンク|ポカリ|アクエリアス|カルピス|野菜生活|エナジードリンク|甘酒|ラムネ飲料/;
 const WORDS=[
+  ['tobacco',/タバコ|たばこ|煙草|メビウス|セブンスター|マールボロ|マルボロ|(?<![ァ-ヶー])ラーク|ウィンストン|ウインストン|アメスピ|アメリカンスピリット|ピアニッシモ|アイコス|IQOS|プルーム・?テック|プルーム・?エックス|Ploom|テリア(?!ヤキ)|センティア/i],
   ['pet',/ペット(?!ボトル)|ドッグフード|キャットフード|猫砂|ねこ砂|犬用|猫用|ちゅ[〜ー~]る/],
   ['food',/料理酒|みりん|酒粕|ビネガー/],
   ['alcohol',/ビール|発泡酒|ワイン|日本酒|清酒|焼酎|ウイスキー|ウィスキー|ハイボール|チューハイ|酎ハイ|サワー(?!クリーム)|梅酒|ブランデー|ジン(?=\s|$)|ウォッカ|リキュール|スパークリング/],

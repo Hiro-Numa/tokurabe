@@ -76,8 +76,8 @@ const Reader={
     for(const p of S){ const s=p.o, c=S.filter(q=>q!==p&&q.o!==s&&q.a>=p.z-.015&&(q.a-p.z)*W<H*4).map(q=>{ const g=Math.cos(s.t)*s.w/2, h=Math.cos(q.o.t)*q.o.w/2, m=((s.x+g)+(q.o.x-h))/2, d=(s.y+Math.tan(p.t)*(m-s.x))-(q.o.y+Math.tan(q.t)*(m-q.o.x)); return {q,d:Math.abs(d)/H,g:q.a-p.z}; }).filter(x=>x.d<.4).sort((a,b)=>a.g-b.g)[0]; if(c) c.q.up=p; }
     const root=p=>{ let n=0; while(p.up&&n++<9) p=p.up; return p; }, G=new Map(); for(const p of two){ const r=root(p); G.has(r)?G.get(r).push(p):G.set(r,[p]); }
     for(const g of G.values()) if(g.length>1){ const w=g.reduce((a,p)=>a+p.z-p.a,0), c=g.reduce((a,p)=>a+p.cy*(p.z-p.a),0)/w; g.forEach(p=>p.cy=c); }
-    return two.filter(p=>p.reads.length).map(({a,z,cy,reads,cut,more=[]})=>{ const text=this.vote(reads), nums=reads.filter(r=>this.money(r.text)).map(r=>[r.text.normalize('NFKC'),r.conf]), ok=nums.length>reads.length/3;
-      const o={x0:a,x1:z,cy,text,conf:Math.max(...reads.map(r=>r.conf)),nums:ok?[...nums,...more.map(r=>[r.text.normalize('NFKC'),r.conf])]:[],n:reads.map(r=>r.text.replace(/[\s]/g,'').length).sort((p,q)=>p-q)[reads.length>>1],reads};
+    return two.filter(p=>p.reads.length).map(({o:o0,a,z,cy,reads,cut,more=[]})=>{ const text=this.vote(reads), nums=reads.filter(r=>this.money(r.text)).map(r=>[r.text.normalize('NFKC'),r.conf]), ok=nums.length>reads.length/3;
+      const o={x0:a,x1:z,cy,text,conf:Math.max(...reads.map(r=>r.conf)),h:(o0.h||0)/H,nums:ok?[...nums,...more.map(r=>[r.text.normalize('NFKC'),r.conf])]:[],n:reads.map(r=>r.text.replace(/[\s]/g,'').length).sort((p,q)=>p-q)[reads.length>>1],reads};
       if(cut) o.n=Math.max(o.n,text.replace(/\D/g,'').length+2);
       if(reads.length>2) o.more=reads.slice(1).map(r=>r.text); return o; }).sort((p,q)=>p.cy-q.cy);
   },
@@ -89,6 +89,8 @@ const Reader={
     const price=o=>this.money(this.digits(o.text))&&o.x+o.w/2>x0+(x1-x0)*.66, first=Math.min(1e9,...L.filter(o=>price(o)&&/[¥￥]/.test(o.text)).map(o=>o.y));
     const N=L.filter(o=>!price(o)&&o.y>first-H*3.2&&o.y<tailY-H*.4||/登録|T\d{9}/.test(o.text)&&!r.regno||/税率|軽/.test(o.text)&&!/軽減/.test(o.text)), P=fit?[]:L.filter(o=>o.y>first-H&&o.y<(tailY<1e9?tailY+H*14:1e9)&&(price(o)||o.y>=tailY-H*.4));
     await this.again(L.filter(D),[1,2,3,5],()=>{},live); // 日付の行は長いので、左側だけでも読む
+    // 登録番号は0が続いて抜けやすいので、番号の所だけを横にのばして読み直す
+    if(!r.regno) for(const [q,w] of [[o=>/[番备緑録绿]?.?号.*\d{6}/.test(o.text),[6,7,8,9]],[o=>/^[T1I]?\d{11,14}$/.test(o.text.trim())&&o.y<first,[10,11]]]){ const R=L.filter(o=>q(o)&&o.y<first), n=R.map(o=>o.alts.length); await this.again(R,w,()=>{},live); R.forEach((o,i)=>{ o.alts=o.alts.filter((x,j)=>j<n[i]||/\d{13}/.test(x.text)); }); } // 切れはしは値段と間違えるので捨てる
     await this.again(N,[1,2,3],v=>tick(.65+v*(fit?.35:.2)),live); await this.again(P,[1,2,3],v=>tick(.85+v*.1),live);
     // 「¥」が付く店なのに「¥」が読めない金額は、左はしが切れているかもしれないので、左を広げて読む
     const cash=L.filter(price); if(!fit&&cash.filter(o=>/[¥￥]/.test(o.text)).length>cash.length*.6) await this.again(P.filter(o=>price(o)&&![o,...o.alts].some(r=>/[¥￥]/.test(r.text))),[4,4,4],v=>tick(.95+v*.05),live);

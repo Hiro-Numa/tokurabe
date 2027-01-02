@@ -66,6 +66,7 @@ function drawForm(){
   for(const b of $('rcBook').children){ b.setAttribute('aria-pressed',b.value===bookOf(cur)); b.onclick=()=>{ cur.book=b.value; for(const x of $('rcBook').children) x.setAttribute('aria-pressed',x===b); keepDraft(); }; }
   const picks=[], c=cur, dl=el('datalist',{id:'stores'}); dl.append(...[...new Set(list.map(r=>r.store).filter(Boolean))].slice(0,50).map(s=>new Option(s)));
   $('rcHead').replaceChildren(field('買った日',c,'date',{type:'date'}),field('時刻（なくてもOK）',c,'time',{type:'time'}),field('店の名前',c,'store',{list:'stores',after:()=>picks.forEach(p=>p.fresh())}),dl); $('rcHead').children[2].classList.add('full');
+  if(c.regno||shots.length) $('rcHead').append(el('p',{className:'hintText full',id:'rcReg',textContent:c.regno?`登録番号 ${c.regno}　この店は、次から名前が自動で入るよ。`:'登録番号は読めなかったよ。店の名前が合っているか見てね。'}));
   $('rcItems').replaceChildren(...c.items.map((it,i)=>{
     const amount=field('金額',it,'amount',{num:true}), calc=()=>{ if(it.unit!==null&&it.qty!==null){ it.amount=it.unit*it.qty; amount.input.value=it.amount; it.check=it.check.filter(k=>k!=='amount'); amount.classList.remove('check'); } };
     const cat=catPick(it,()=>Cats.of(it,c)); picks.push(cat);
@@ -106,6 +107,7 @@ async function read(files){
         for(const k of ['tax','off','total']) if(c[k]===null){ c[k]=r[k]; if(r.check.includes(k)) c.check.push(k); }
         // 登録番号が同じ店を前に入れていたら、その名前を使う
         if(!c.store&&c.regno){ const s=list.find(x=>x.regno===c.regno&&x.store); if(s){ c.store=s.store; c.check.push('store'); } }
+        if(!c.store&&r.store){ c.store=r.store; c.check.push('store'); }
         keepDraft(); drawForm();
       } finally { bmp.close(); }
     }

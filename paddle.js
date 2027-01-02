@@ -26,10 +26,11 @@ async function find(b,side){
     if(Math.min(W,H)>=3) out.push({x:u*C-v*N,y:u*N+v*C,w:W+e*2,h:H+e*2,t:m.t}); }
   return out;
 }
-// 1行を読む。sx＝横に伸び縮み、grow＝まわりを広めに切る、con＝濃くする、left＝左を広く切る。切り方で抜ける字が変わるので、何通りか読んで比べる
-const WAYS=[{},{sx:.85},{grow:.25},{con:1},{left:1.3},{part:.62}];
-async function line(b,o,{sx=1,grow=0,con=0,left=0,part=0}){
+// 1行を読む。sx＝横に伸び縮み、grow＝まわりを広めに切る、con＝濃くする、left＝左を広く切る、part＝左側だけ、from＝右側だけ。切り方で抜ける字が変わるので、何通りか読んで比べる
+const WAYS=[{},{sx:.85},{grow:.25},{con:1},{left:1.3},{part:.62},{from:.34},{from:.34,sx:1.35},{from:.34,sx:1.7},{from:.3,sx:1.5},{sx:1.35},{sx:1.7}];
+async function line(b,o,{sx=1,grow=0,con=0,left=0,part=0,from=0}){
   if(part){ const c=o.w*(1-part)/2; o={...o,x:o.x-Math.cos(o.t)*c,y:o.y-Math.sin(o.t)*c,w:o.w*part}; }
+  if(from){ const c=o.w*from/2; o={...o,x:o.x+Math.cos(o.t)*c,y:o.y+Math.sin(o.t)*c,w:o.w*(1-from)}; }
   if(left) o={...o,x:o.x-Math.cos(o.t)*o.h*left/2,y:o.y-Math.sin(o.t)*o.h*left/2,w:o.w+o.h*left};
   const H=48, k=H/(o.h*(1+grow)), W=Math.max(8,Math.min(3200,Math.round(k*(o.w+o.h*grow)*sx))), F=Math.max(W<150?160:320,W), n=F*H;
   const [c2,g2]=ctx(W*2,H*2); g2.translate(W,H); g2.scale(k*2*sx,k*2); g2.rotate(-o.t); g2.drawImage(b,-o.x,-o.y);
