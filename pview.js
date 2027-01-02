@@ -69,7 +69,7 @@ function detail(){
     out.push(el('div',{className:'tiles'},tile('最安',s.min),tile('最高',s.max),el('div',{},el('span',{textContent:'平均'}),el('strong',{textContent:say(s.avg)}),el('small',{textContent:'払った合計から計算'})),el('div',{},el('span',{textContent:'買った回数'}),el('strong',{textContent:s.count+'回'}),el('small',{textContent:'レシートの枚数'}))));
   }
   const noTax=p.recs.filter(x=>x.why==='tax').length, noSize=kind?p.recs.filter(x=>!x.why&&x.kind!==kind).length:0;
-  if(noTax) out.push(el('p',{className:'warn',textContent:`税込か分からない${noTax}件は、計算に入れていないよ。レシートの「税の入り方」と税率を選ぶと入る。`}));
+  if(noTax) out.push(el('p',{className:'warn',textContent:`税込か分からない${noTax}件は、計算に入れていないよ。レシートの下にある「税の入り方」と「商品ごとの税率」を選ぶと入る。`}));
   if(noSize) out.push(el('p',{className:'warn',textContent:`容量が分からない（または単位の種類が違う）${noSize}件は、計算に入れていないよ。`}));
   const sz=new Set(p.recs.filter(x=>x.size).map(x=>x.kind+x.size.n*x.size.c*FREE[x.size.u][1])); if(!kind&&sz.size>1) out.push(el('p',{className:'warn',textContent:'容量が違う物が混ざっているよ。安さは容量をそろえた値段で見てね。'}));
   if(s.list.length>1) out.push(el('section',{className:'block'},el('h3',{textContent:`値段の動き（${unit}）`}),...chart(s,unit,say)));

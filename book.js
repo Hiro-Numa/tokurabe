@@ -34,7 +34,7 @@ async function draw(msg){
 
 // ---- 確認・修正 ----
 function open(r,title,isEdit){
-  job++; cur=r; editing=isEdit; dirty=false; shots=[];
+  job++; cur=r; taxOpen=false; editing=isEdit; dirty=false; shots=[];
   $('rcTitle').textContent=title; $('rcStatus').textContent=''; $('rcBar').hidden=true; $('rcKeep').checked=pref.keepShots; $('rcDelete').hidden=!isEdit; $('rcSave').textContent=isEdit?'直した内容で保存':'家計簿に入れる';
   drawForm(); drawShots(); if(!$('rcSheet').open) $('rcSheet').showModal(); $('rcSheet').scrollTop=0;
 }
@@ -42,7 +42,7 @@ async function edit(r){
   open({...structuredClone(r),items:r.items.map(i=>({...i,check:[]})),check:[]},'レシートを直す',true);
   const mine=job; try{ const im=await Store.image(r.id); if(mine===job&&im){ shots=im.shots; $('rcKeep').checked=true; drawShots(); } }catch{}
 }
-let fid=0;
+let fid=0, taxOpen=false;
 // 分類。選んでいない間はアプリの推測を「仮」で出す
 function catPick(obj,find){
   const id='b'+(++fid), lab=el('label',{htmlFor:id}), s=el('select',{id,onchange(){ obj.cat=this.value; keepDraft(); f.fresh(); }}), f=el('div',{className:'f'},lab,s);
@@ -70,14 +70,17 @@ function drawForm(){
   $('rcItems').replaceChildren(...c.items.map((it,i)=>{
     const amount=field('金額',it,'amount',{num:true}), calc=()=>{ if(it.unit!==null&&it.qty!==null){ it.amount=it.unit*it.qty; amount.input.value=it.amount; it.check=it.check.filter(k=>k!=='amount'); amount.classList.remove('check'); } };
     const cat=catPick(it,()=>Cats.of(it,c)); picks.push(cat);
-    const name=field(`商品${i+1}`,it,'name',{after:cat.fresh}), tax=pick('税率',it,'tax',[['','なし'],['8','8%'],['10','10%']]); tax.querySelector('select').addEventListener('change',cat.fresh); name.classList.add('name');
+    const name=field(`商品${i+1}`,it,'name',{after:cat.fresh}), tax=pick('税率',it,'tax',[['','なし'],['8','8%'],['10','10%']]); tax.querySelector('select').addEventListener('change',cat.fresh); name.classList.add('name'); tax.classList.add('taxF');
     const box=el('section',{className:'item'},el('div',{className:'itemTop'},name,el('button',{className:'plain',textContent:'消す',onclick(){ c.items.splice(i,1); keepDraft(); drawForm(); }})),
       el('div',{className:'two'},cat,tax),el('div',{className:'four'},field('単価',it,'unit',{num:true,after:calc}),field('数量',it,'qty',{num:true,after:calc}),field('値引き',it,'off',{num:true}),amount));
     box.querySelector('.plain').setAttribute('aria-label',(it.name||`商品${i+1}`)+'を消す'); return box; }));
   $('rcFoot').replaceChildren(field('全体の値引き',c,'off',{num:true,unit:'円'}),field('消費税',c,'tax',{num:true,unit:'円'}),pick('税の入り方',c,'taxMode',[['','分からない'],['in','値段に入っている'],['ex','あとから足す']]),field('レシートの合計',c,'total',{num:true,unit:'円'}));
   const whole=catPick(c,()=>Cats.ofReceipt(c)); whole.id='rcWhole'; whole.classList.add('full'); picks.push(whole); $('rcFoot').append(whole);
+  // 商品ごとの税率は裏で使うだけ。直したい時だけ開く
+  const showTax=el('button',{className:'plain full',id:'rcTax',onclick(){ taxOpen=!taxOpen; taxView(); }}); if(c.items.length) $('rcFoot').append(showTax); taxView();
   sum();
 }
+function taxView(){ $('rcItems').classList.toggle('showTax',taxOpen); const b=$('rcTax'); if(b){ b.textContent=taxOpen?'商品ごとの税率をかくす':'商品ごとの税率を見る・直す'; b.setAttribute('aria-expanded',taxOpen); } }
 // 商品から計算した金額。税をあとから足すレシートだけ税を足し、二重に数えない
 const calcOf=c=>{ const goods=c.items.reduce((a,i)=>a+(i.amount||0)-(i.off||0),0); return {goods,all:goods-(c.off||0)+(c.taxMode==='ex'?c.tax||0:0)}; };
 function sum(){
