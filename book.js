@@ -96,11 +96,11 @@ async function read(files){
   let over=0, added=0, failed=0, known=0;
   try{
     for(let n=0;n<files.length;n++){
-      say(`読み取り中…${files.length>1?`（${n+1}/${files.length}枚）`:''}　初回は準備に少しかかるよ`); $('rcBar').value=0;
+      say(`読み取り中…${files.length>1?`（${n+1}/${files.length}枚）`:''}`); $('rcBar').value=0;
       let bmp; try{ bmp=await createImageBitmap(files[n]); }catch{ failed++; continue; }
       try{
         const small=await shrink(bmp); if(!live()) return; if(small){ shots.push(small); drawShots(); }
-        const L=await Scan.read(bmp,v=>{ if(live()) $('rcBar').value=v; },live); if(!L||!live()) return;
+        const L=await Scan.read(bmp,v=>{ if(live()) $('rcBar').value=v; },live,v=>{ if(live()) say(v<1?readyText(v):`読み取り中…${files.length>1?`（${n+1}/${files.length}枚）`:''}`); }); if(!L||!live()) return;
         const r=Receipt.parse(L), c=cur; known+=Receipt.recall(r.items,c.regno||r.regno,list); const j=Receipt.join(c.items,r.items); c.items=j.items; over+=j.over; added+=r.items.length-j.over;
         for(const k of ['date','time','regno','taxMode']) if(!c[k]){ c[k]=r[k]; if(k==='date'&&r.check.includes(k)) c.check.push(k); }
         for(const k of ['tax','off','total']) if(c[k]===null){ c[k]=r[k]; if(r.check.includes(k)) c.check.push(k); }
@@ -110,8 +110,8 @@ async function read(files){
       } finally { bmp.close(); }
     }
     const miss=[!cur.date&&'日付',!cur.store&&'店の名前',cur.total===null&&'合計'].filter(Boolean);
-    const noname=added>1&&cur.items.filter(i=>!i.name).length>cur.items.length/2;
-    say((failed===files.length?'写真を開けなかった。もう一度撮ってみて。':added||cur.total!==null?`商品を${added}つ読んだよ。写真と見比べて、違う所を直してね。`:'レシートの文字を読めなかった。明るい所で撮り直すか、手で入力してね。')+(known?`前に入れた名前を${known}つ使ったよ。`:'')+(over?`重なって写った${over}つは1回だけにしたよ。`:'')+(miss.length&&failed<files.length?`${miss.join('・')}は読めなかったから空けてある。`:'')+(noname?'商品名がほとんど読めていないから、撮り直したほうが早いかも。紙に影が入らない明るい所で、紙を平らにして撮ってみて。':''));
+    const noname=added>1&&(cur.items.filter(i=>!i.name).length>cur.items.length/2||cur.items.filter(i=>i.check?.includes('amount')).length>cur.items.length/2);
+    say((failed===files.length?'写真を開けなかった。もう一度撮ってみて。':added||cur.total!==null?`商品を${added}つ読んだよ。写真と見比べて、違う所を直してね。`:'レシートの文字を読めなかった。明るい所で撮り直すか、手で入力してね。')+(known?`前に入れた名前を${known}つ使ったよ。`:'')+(over?`重なって写った${over}つは1回だけにしたよ。`:'')+(miss.length&&failed<files.length?`${miss.join('・')}は読めなかったから空けてある。`:'')+(noname?'うまく読めていない所が多いから、撮り直したほうが早いかも。明るい所で紙を平らにして、レシートが画面いっぱいになるように、ブレないように撮ってみて。':''));
   }catch(e){ if(live()) say('読み取りの準備ができなかった。初回だけ通信がいるので、つながる場所でもう一度。手で入力もできるよ。'); }
   finally{ if(live()){ $('rcSave').disabled=false; $('rcBar').hidden=true; } }
 }

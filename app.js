@@ -142,9 +142,9 @@ $('cam').onchange=$('lib').onchange=async function(){
   read({x:0,y:0,w:bmp.width,h:bmp.height});
 };
 async function read(r){
-  const mine=++job; $('status').textContent='読み取り中…（初回は準備に少しかかる）'; mark();
+  const mine=++job; $('status').textContent='読み取り中…'; mark();
   let text;
-  try{ text=await readPhoto(bmp,r); }
+  try{ text=await readPhoto(bmp,r,v=>{ if(mine===job) $('status').textContent=readyText(v); },()=>mine===job); }
   catch{ if(mine===job) $('status').textContent='読み取りの準備ができなかった。初回だけ通信がいるので、つながる場所でもう一度。写真を見ながら手入力もできるよ。'; return; }
   if(mine!==job) return;
   const {nums,...got}=parseText(state.cat,text);

@@ -27,7 +27,12 @@ function prep(bmp,r){
   for(let i=0;i<d.length;i+=4){ d[i]=d[i+1]=d[i+2]=(d[i]-lo)*255/(hi-lo); }
   g.putImageData(im,0,0); return c;
 }
-async function readPhoto(bmp,r){
+async function readPhoto(bmp,r,note=()=>{},live=()=>true){
+  // 新しい読み取り（reader.js）を使い、動かない端末では前の読み取りにする
+  try{ return await Reader.tag(bmp,r,()=>{},note,live); }catch(e){ if(!live()) return ''; console.warn('前の読み取りを使う',e); note(1); }
+  return readOld(bmp,r);
+}
+async function readOld(bmp,r){
   const w=await getWorker(); await w.setParameters({ tessedit_pageseg_mode:'11', tessedit_char_whitelist:'' });
   return (await w.recognize(prep(bmp,r))).data.text;
 }

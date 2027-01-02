@@ -125,7 +125,11 @@ const Scan={
     return c;
   },
   // 写真1枚 → [{x0,x1(0〜1),cy(文字の高さが1),text,nums:[読めた数字の候補]}]
-  async read(bmp,tick=()=>{},live=()=>true){
+  // 新しい読み取り（reader.js）を使い、動かない端末では前の読み取りにする
+  async read(bmp,tick=()=>{},live=()=>true,note=()=>{}){
+    try{ return await Reader.receipt(bmp,tick,live,note); }catch(e){ if(!live()) return null; console.warn('前の読み取りを使う',e); note(1); return this.old(bmp,tick,live); }
+  },
+  async old(bmp,tick=()=>{},live=()=>true){
     const w=await getWorker(), flat=this.flatten(bmp,this.paper(bmp)), {H,L}=this.blocks(flat), out=[];
     try{
       await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:''});
