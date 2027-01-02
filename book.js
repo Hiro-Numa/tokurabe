@@ -20,7 +20,7 @@ const draftOf=()=>{ try{ const d=JSON.parse(localStorage.getItem(DRAFT)); return
 async function draw(msg){
   if(msg!==undefined) $('bookMsg').textContent=msg;
   try{ list=(await Store.all()).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)||b.createdAt-a.createdAt); }
-  catch{ $('bookMsg').textContent='家計簿を開けなかった。アプリを全部閉じて、開き直してみて。'; return; }
+  catch{ $('bookMsg').textContent='家計簿を開けなかった。アプリを全部閉じて、開き直してみて。'; Home.draw(null); return; }
   for(const b of $('books').children) b.setAttribute('aria-pressed',b.value===pref.book);
   const mine=pref.book==='all'?list:list.filter(r=>bookOf(r)===pref.book), rs=Stats.draw(mine,pref.book), box=el('section',{className:'monthBox'},el('h2',{textContent:`レシート（${rs.length}枚）`}));
   box.append(...rs.map(r=>{ const names=r.items.map(i=>i.name).filter(Boolean).join('、');
@@ -28,7 +28,7 @@ async function draw(msg){
   $('bookList').replaceChildren(...(rs.length?[box]:[]));
   if(!mine.length) $('bookList').replaceChildren(el('p',{className:'hintText',textContent:(pref.book==='all'?'':NAME[pref.book]+'には')+'まだ何も入っていないよ。レシートを撮るか、手で入力してね。'}));
   $('rcResume').hidden=!draftOf();
-  Pview.draw();
+  Pview.draw(); Home.draw(list,pref.book,edit,!!draftOf());
   $('backupInfo').textContent=pref.backupAt?'最後に控えを保存した日：'+new Date(pref.backupAt).toLocaleDateString('ja-JP'):'まだ控えを保存していないよ。機種変更やデータの削除にそなえて、ときどき保存してね。';
 }
 

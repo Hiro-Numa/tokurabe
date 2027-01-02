@@ -28,8 +28,9 @@ function add(text){ put(memo.place,text); remember(memo.place,text); keep(); dra
 
 function drawView(){
   const v=memo.view;
+  Home.head(v); $('homeView').hidden=v!=='home'; try{ sessionStorage.setItem('tokurabe-view',v); }catch{}
   $('compareView').hidden=$('result').hidden=v!=='compare'; $('memoView').hidden=v!=='memo'; $('bookView').hidden=v!=='book'; $('priceView').hidden=v!=='price';
-  for(const [id,k] of [['toCompare','compare'],['toMemo','memo'],['toBook','book']]) $(id).setAttribute('aria-pressed',v===k||k==='book'&&v==='price');
+  for(const [id,k] of [['toHome','home'],['toCompare','compare'],['toMemo','memo'],['toBook','book']]) $(id).setAttribute('aria-pressed',v===k||k==='book'&&v==='price');
 }
 function drawPlaces(){
   $('place').replaceChildren(...Object.entries(PLACES).map(([k,n])=>{
@@ -78,7 +79,7 @@ const EMPTY={ today:'ほかのメモで「今日買う」を押すと、ここ�
 function drawMemo(){
   const p=memo.place, l=listOf(p), rows=l;
   drawPlaces(); drawHist(); drawRows();
-  $('moved').textContent='';
+  $('moved').textContent=''; Home.memo(left('today').length);
   $('memoEmpty').hidden=rows.length>0;
   $('memoEmpty').textContent=EMPTY[p]||'買う物を書いて「追加」を押してね。';
   $('toLine').disabled=!left(p).length;
@@ -90,11 +91,14 @@ const SAY=['これ買ってきて','これ買う予定','これいる？',''];
 const sayOf=()=>SAY.includes(memo.say)?memo.say:SAY[0], lineText=l=>[sayOf(),...l.map(x=>'・'+x.t)].filter(Boolean).join('\n');
 const drawSay=()=>$('lnSay').replaceChildren(...SAY.map(t=>{ const b=el('button',{type:'button',textContent:t||'ひとことなし',onclick(){ memo.say=t; keep(); drawSay(); }}); b.setAttribute('aria-pressed',t===sayOf()); return b; }));
 
-$('toCompare').onclick=()=>{ memo.view='compare'; keep(); drawView(); };
-$('toMemo').onclick=()=>{ memo.view='memo'; keep(); drawView(); drawMemo(); Mprice.load(); };
-$('toBook').onclick=()=>{ memo.view='book'; keep(); drawView(); Book.draw(); };
-$('toPrice').onclick=()=>{ memo.view='price'; keep(); drawView(); scrollTo(0,0); Pview.draw(); };
-$('priceBack').onclick=()=>{ $('toBook').click(); scrollTo(0,0); };
+const go=v=>{ memo.view=v; $('bookMsg').textContent=''; keep(); drawView(); scrollTo(0,0); };
+$('toHome').onclick=()=>{ go('home'); Book.draw(); };
+$('toCompare').onclick=()=>go('compare');
+$('hmToMemo').onclick=()=>{ if(left('today').length) memo.place='today'; $('toMemo').click(); };
+$('toMemo').onclick=()=>{ go('memo'); drawMemo(); Mprice.load(); };
+$('toBook').onclick=()=>{ go('book'); Book.draw(); };
+$('toPrice').onclick=()=>{ go('price'); Pview.draw(); };
+$('priceBack').onclick=()=>{ $('toBook').click(); };
 $('place').onchange=function(){ memo.place=this.value; tidy=false; $('memoText').value=''; keep(); drawMemo(); };
 $('memoForm').onsubmit=e=>{ e.preventDefault(); const t=$('memoText').value; $('memoText').value=''; add(t); $('memoText').focus(); };
 $('memoText').oninput=()=>{ tidy=false; drawHist(); };
@@ -119,6 +123,7 @@ $('toToday').onclick=()=>{ pick=new Set(); drawMove(); $('mvSheet').showModal();
 $('mvAll').onclick=()=>{ const l=left(memo.place); pick=new Set(pick.size===l.length?[]:l); drawMove(); };
 $('mvClose').onclick=()=>$('mvSheet').close();
 $('mvGo').onclick=()=>{ const l=left(memo.place).filter(x=>pick.has(x)); if(!l.length) return; $('mvSheet').close(); move(memo.place,l,'today'); };
-if(!['compare','memo','book','price'].includes(memo.view)) memo.view='compare';
-Mprice.bind(drawRows); drawView(); drawMemo(); Mprice.load(); if(memo.view==='book') Book.draw(); if(memo.view==='price') Pview.draw();
+// 開いた時はホームから。ほかのアプリから戻った時や読み直しの時は、見ていた画面のまま
+let was=''; try{ was=sessionStorage.getItem('tokurabe-view'); }catch{} memo.view=['compare','memo','book','price'].includes(was)?was:'home';
+Mprice.bind(drawRows); drawView(); drawMemo(); Mprice.load(); Book.draw();
 }
